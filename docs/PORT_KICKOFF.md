@@ -69,7 +69,8 @@ Session 1, setup (no gameplay yet):
 3. Copy the assets (section 3) and `data/*.json`.
 4. Project settings: 2D, nearest filtering, stretch mode for a portrait phone (game resolution about 345 px on the short side, see `data/feel.json`), 60 fps cap, a 30 fps battery saver.
 5. A headless check: `godot --headless --import` then run a GUT smoke test, in CI if possible.
-6. Write `docs/WEB_PARITY.md` in the new repo: a checklist of every system in section 2 and DOCUMENTATION.md, ticked as each is ported.
+6. Set up export presets for macOS, Windows and Web, and export a **desktop build at every milestone** (from session 1, even if it only shows the menu) so Hamza can try progress on his Mac by double-clicking. Unsigned Mac builds open with right-click → Open the first time; tell him that. Windows `.exe` builds are for his partner and testers. Signing and notarising for other people needs his Apple Developer account (see the port plan's table: tell him before it is needed).
+7. Write `docs/WEB_PARITY.md` in the new repo: a checklist of every system in section 2 and DOCUMENTATION.md, ticked as each is ported.
 
 Sessions 2+, vertical slice: one rooftop, Warden Executioner + Lamplighter Healer (bot partner), Shadows and Gunmen, basic attack cycles on the beat, Verdict, Headsman's Throw with lava, level-up with paths, 3 minutes of spawns. Compare side by side with the web build at the same moments.
 

@@ -201,6 +201,8 @@ Claude cannot do these. **Tell Hamza at the start of the session where one becom
 
 ## How to work on this with Claude Code
 
+- **Desktop builds every milestone (Hamza, 28 Nov):** export macOS and Windows builds from session 1 so he can try progress on his Mac; give him the file and how to open it (right-click → Open for unsigned Mac builds). Desktop is also a launch target (Steam).
+
 - Keep one phase per milestone and one task per session. Start each session with: "Read docs/GODOT_PORT_PLAN.md and docs/DOCUMENTATION.md, then continue with the next unchecked task in phase N."
 - Claude Code can install and run Godot headless to import the project, run tests and export builds; check the exact Godot version before starting and pin it in the repo README.
 - Keep the web game running locally for side-by-side comparison (`python3 -m http.server 8767` in the web repo).
