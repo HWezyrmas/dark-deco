@@ -60,6 +60,8 @@ All of these are live and described in `CLAUDE.md` (Architecture section) and `d
 | `proto/base/` | | Base-mode prototype (reference only, not ported as is) |
 | `proto/water/` | 1 MB | Water test scene (1 Dec): Hamza's water texture, the sway/ripple/reflection/foam approach and 9 PixelFX water effects in its palette. In Godot do the sway and ripples as a CanvasItem shader on the water layer instead of row-by-row copies |
 
+**Water look (Hamza, 1 Dec 2026): realistic but pixelated.** Compute the lighting realistically at game resolution, then quantize: (1) screen-space reflections of everything above the water (props, heroes, sky, neon, windows), broken up by the waves; (2) per-pixel distortion from two scrolling noise normal maps, not whole-row sway; (3) specular streaks from each light source (moon, lamps, neon) instead of texture-baked glints; (4) Fresnel: darker and deeper near the camera, more reflective farther up; (5) a low-res height-field wave sim (splashes, rain, footsteps, projectiles; ripples interfere and bounce off walls); (6) shallow water lighter near walls, foam where ripples hit, caustics on submerged floors, an animated wet line on walls; (7) snap the final colour to Hamza's texture palette (~10-12 colours) with ordered Bayer dithering, nearest-neighbour upscale. Rain drops drawn live at game-pixel size, not a stretched full-screen sheet. One CanvasItem shader pass at game resolution.
+
 Not in the repo: the trailers made on 28 Nov (Hamza has the files: `Dark-Deco-Trailer-Take1.mp4`, `Dark-Deco-Trailer-Take3.mp4`, `Dark-Deco-Trailer-HD.mp4`). Keep marketing video out of git.
 
 ## 4. First sessions (port plan phase 1: vertical slice)
