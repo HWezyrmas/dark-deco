@@ -36,11 +36,11 @@ const gl=glc.getContext('webgl',{antialias:false,alpha:false,preserveDrawingBuff
 if(!gl){document.body.insertAdjacentHTML('beforeend','<div id="err">This test needs WebGL.</div>');return}
 // ----- view: about 345 game px across the short side, like the game
 let VW=345,VH=600,PX=1,Q=2;
-const RF=mk(1,1),rg=RF.getContext('2d'),UN=mk(1,1),ug=UN.getContext('2d');
-function resize(){PX=Math.min(innerWidth,innerHeight)/345;VW=Math.ceil(innerWidth/PX);VH=Math.ceil(innerHeight/PX);Q=(devicePixelRatio||1)>=2?2:1;
-  glc.width=VW;glc.height=VH;const _rc=document.getElementById('rays');_rc.width=VW;_rc.height=VH;tc.width=VW*Q;tc.height=VH*Q;RF.width=UN.width=VW;RF.height=UN.height=VH;
+let AQ=0,camKey='';const STC=mk(1,1),sg=STC.getContext('2d'),RF=mk(1,1),rg=RF.getContext('2d'),UN=mk(1,1),ug=UN.getContext('2d');
+function resize(){PX=Math.min(innerWidth,innerHeight)/345;VW=Math.ceil(innerWidth/PX);VH=Math.ceil(innerHeight/PX);Q=(devicePixelRatio||1)>=2&&AQ<1?2:1;camKey='';
+  glc.width=VW;glc.height=VH;const _rc=document.getElementById('rays');_rc.width=VW;_rc.height=VH;tc.width=STC.width=VW*Q;tc.height=STC.height=VH*Q;RF.width=UN.width=VW;RF.height=UN.height=VH;
   for(const c of [glc,tc,document.getElementById('rays')]){c.style.width=VW*PX+'px';c.style.height=VH*PX+'px'}
-  for(const g of [tg,rg,ug])g.imageSmoothingEnabled=false;gl.viewport(0,0,VW,VH);if(FACEC)rePS()}
+  for(const g of [tg,sg,rg,ug])g.imageSmoothingEnabled=false;gl.viewport(0,0,VW,VH);if(FACEC)rePS()}
 // ----- world (game px)
 const WW=560,WH=980,HOR=120;
 const ROOF={x:150,y:360,w:260,h:200},FACE=30,SUNK={x:40,y:770,w:170,h:120};
@@ -193,15 +193,18 @@ function skyline(g,ox,oy,q){const hor=HOR+oy;
   if(IM.far){const s=.55,w=IM.far.width*s,h=IM.far.height*s,x=-((cam.x*.2)%w);for(let xx=x-w;xx<VW;xx+=w)g.drawImage(IM.far,xx*q,(hor-h)*q,w*q,h*q)}
   if(IM.near){const s=.5,w=IM.near.width*s,h=IM.near.height*s,x=-((cam.x*.45)%w);for(let xx=x-w;xx<VW;xx+=w)g.drawImage(IM.near,xx*q,(hor-h)*q,w*q,h*q)}}
 function moon(g,ox,oy,q){const mx=moonX(),my=HOR+oy-78;g.fillStyle='#e8e4ff';g.beginPath();g.arc(mx*q,my*q,9*q,0,TAU);g.fill();g.fillStyle='#b8b0dc';g.beginPath();g.arc((mx+3)*q,(my-2)*q,3*q,0,TAU);g.arc((mx-4)*q,(my+3)*q,2*q,0,TAU);g.fill()}
-function drawTop(ox,oy){const g=tg,hor=HOR+oy;g.clearRect(0,0,tc.width,tc.height);
-  if(hor>0){const gr=g.createLinearGradient(0,oy*Q,0,hor*Q);gr.addColorStop(0,'#0c0a1c');gr.addColorStop(1,'#3a2450');g.fillStyle=gr;g.fillRect(0,0,tc.width,hor*Q);
-    g.globalAlpha=.6;g.fillStyle='#e8e4ff';for(let i=0;i<40;i++){const sx=((i*97.3-cam.x*.03)%VW+VW)%VW,sy=oy+8+((i*53.7)%(HOR-40));if((i*7+Math.floor(t*1.5))%11)g.fillRect(Math.round(sx)*Q,Math.round(sy)*Q,Q,Q)}g.globalAlpha=1;
+function drawStatic(ox,oy){const g=sg,hor=HOR+oy;g.clearRect(0,0,STC.width,STC.height);
+  if(hor>0){const gr=g.createLinearGradient(0,oy*Q,0,hor*Q);gr.addColorStop(0,'#0c0a1c');gr.addColorStop(1,'#3a2450');g.fillStyle=gr;g.fillRect(0,0,STC.width,hor*Q);
+    
     moon(g,ox,oy,Q);skyline(g,ox,oy,Q)}
   const x=ROOF.x+ox,y=ROOF.y+oy;
   if(IM.roof){g.save();g.translate(x*Q,y*Q);g.scale(Q,Q);g.fillStyle=g.createPattern(IM.roof,'repeat');g.fillRect(0,0,ROOF.w,ROOF.h);g.restore()}
   g.fillStyle='#c9a24a';g.fillRect(x*Q,y*Q,ROOF.w*Q,Q);g.fillRect(x*Q,y*Q,Q,ROOF.h*Q);g.fillRect((x+ROOF.w-1)*Q,y*Q,Q,ROOF.h*Q);g.fillStyle='rgba(0,0,0,.35)';g.fillRect((x+1)*Q,(y+1)*Q,(ROOF.w-2)*Q,2*Q);
   g.drawImage(FACEC,x*Q,(y+ROOF.h)*Q,ROOF.w*Q,FACE*Q);
   for(const [k,px,py,h] of PROPS){const P=PS[k+h];if(!P)continue;g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse((px+ox)*Q,(py+oy)*Q,P.width*.4,3*Q,0,0,TAU);g.fill();g.drawImage(P,Math.round((px+ox)*Q-P.width/2),Math.round((py+oy)*Q-P.height))}
+}
+function drawTop(ox,oy){const g=tg;g.clearRect(0,0,tc.width,tc.height);g.drawImage(STC,0,0);
+  if(HOR+oy>0){g.globalAlpha=.6;g.fillStyle='#e8e4ff';for(let i=0;i<40;i++){const sx=((i*97.3-cam.x*.03)%VW+VW)%VW,sy=oy+8+((i*53.7)%(HOR-40));if((i*7+Math.floor(t*1.5))%11)g.fillRect(Math.round(sx)*Q,Math.round(sy)*Q,Q,Q)}g.globalAlpha=1;}
   // the sunk props stick out of the water: their top half, bobbing a little
   for(const [k,px,py,h] of SUNKP){const P=PS[k+h];if(!P)continue;const show=Math.round(P.height*.55),bob=Math.round(Math.sin(t*1.3+px)*.6*Q);g.drawImage(P,0,0,P.width,show,Math.round((px+ox)*Q-P.width/2),Math.round((py+oy)*Q-show+bob),P.width,show)}}
 // ----- REFL: everything that reflects, mirrored about its own waterline (game px)
@@ -233,7 +236,10 @@ function rainDraw(ox,oy){const sl=S.storm?.38:.22;
     for(let i=0;i<d.len;i++)tg.fillRect(Math.round(x-i*sl)*Q,Math.round(y-i)*Q,Q,Q)}
   tg.globalAlpha=.8;tg.fillStyle='#e8e4ff';for(const h of hits){const x=Math.round(h.x+ox)*Q,y=Math.round(h.y+oy)*Q,u=h.t<.09?1:2;tg.fillRect(x-u*Q,y-u*Q,Q,Q);tg.fillRect(x+u*Q,y-u*Q,Q,Q)}tg.globalAlpha=1}
 // ----- frame
-function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000||0);last=now;t+=dt;wt+=dt*WAVES[S.waves].s;if(!FACEC)return;
+let lastDraw=0,fpsN=0,fpsT=0,slow=0;const fpsEl=document.getElementById('hint');
+function frame(now){requestAnimationFrame(frame);if(now-lastDraw<1000/61)return;lastDraw=now;fpsN++;
+  if(now-fpsT>=2000){const f=fpsN*1000/(now-fpsT);fpsN=0;fpsT=now;if(FACEC){slow=f<50?slow+1:0;if(slow>=2&&AQ<2){AQ++;slow=0;resize()}fpsEl.textContent=Math.round(f)+' fps · quality '+['high','medium','low'][AQ]+' · drag to look around · tap the water'}}
+  const dt=Math.min(.05,(now-last)/1000||0);last=now;t+=dt;wt+=dt*WAVES[S.waves].s;if(!FACEC)return;
   simAcc+=dt;let n=0;while(simAcc>=1/60&&n<3){simStep();simAcc-=1/60;n++}
   for(const s of sprites)s.t+=dt;sprites=sprites.filter(s=>s.t<s.life);
   if(S.storm){nextBolt-=dt;if(nextBolt<=0){flash=1;thunder();nextBolt=5+rnd()*8;setTimeout(()=>flash=.7,140)}}flash=Math.max(0,flash-dt*2.2);
@@ -242,7 +248,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
   if(!drag){cam.x+=(tgt.x-cam.x)*Math.min(1,dt*6);cam.y+=(tgt.y-cam.y)*Math.min(1,dt*6)}
   const ox=Math.round(VW/2-cam.x),oy=Math.round(VH/2-cam.y);rainStep(dt);
   // water (gl)
-  drawRefl(ox,oy);drawUnder(ox,oy);up(0,T_RF,RF);up(1,T_UN,UN);
+  const key=ox+','+oy+','+S.refl;if(key!==camKey){camKey=key;drawRefl(ox,oy);drawUnder(ox,oy);up(0,T_RF,RF);up(1,T_UN,UN);drawStatic(ox,oy)}
   for(let i=0;i<H8.length;i++){const v=128+HA[i]*48;H8[i]=v<0?0:v>255?255:v}
   gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,T_H);gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,GW,GH,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,H8);
   const L=lights(ox,oy),LA=new Float32Array(64),LC=new Float32Array(48),fm=1+flash*1.5;L.forEach((l,i)=>{LA.set([l[0]+.5,l[1]+.5,l[2],l[3]],i*4);LC.set(l[4].map(v=>v*l[5]*fm),i*3)});
@@ -250,11 +256,11 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
   gl.uniform1f(U.uRefl,S.refl?1:0);gl.uniform4f(U.uIsl,ROOF.x+ROOF.w/2,ROOF.y+(ROOF.h+FACE)/2,ROOF.w/2,(ROOF.h+FACE)/2);gl.uniform1f(U.uNL,L.length);gl.uniform4fv(U.uL,LA);gl.uniform3fv(U.uLC,LC);
   shafts();const rstr=S.rays?(S.storm?.45:1):0;rayUniforms(gl,U,rstr);
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
-  if(RP){rgl.viewport(0,0,VW,VH);rgl.clearColor(0,0,0,0);rgl.clear(rgl.COLOR_BUFFER_BIT);if(rstr>0){rgl.uniform2f(RU.uRes,VW,VH);rgl.uniform2f(RU.uOff,ox,oy);rgl.uniform4f(RU.uRoof,ROOF.x,ROOF.y,ROOF.w,ROOF.h);rayUniforms(rgl,RU,rstr);rgl.drawArrays(rgl.TRIANGLE_STRIP,0,4)}}
+  rc.style.display=AQ>=2?'none':'';if(RP&&AQ<2){rgl.viewport(0,0,VW,VH);rgl.clearColor(0,0,0,0);rgl.clear(rgl.COLOR_BUFFER_BIT);if(rstr>0){rgl.uniform2f(RU.uRes,VW,VH);rgl.uniform2f(RU.uOff,ox,oy);rgl.uniform4f(RU.uRoof,ROOF.x,ROOF.y,ROOF.w,ROOF.h);rayUniforms(rgl,RU,rstr);rgl.drawArrays(rgl.TRIANGLE_STRIP,0,4)}}
   // top canvas
   drawTop(ox,oy);
   for(const s of sprites){if(s.fade)s.al=Math.min(.85,(s.life-s.t)/1.5);drawFx(s,ox,oy)}
-  motesDraw(ox,oy,S.rays?(S.storm?.45:1):0);rainDraw(ox,oy);if(S.fog)fullFx('fog',.3);
+  if(AQ<2)motesDraw(ox,oy,S.rays?(S.storm?.45:1):0);rainDraw(ox,oy);if(S.fog)fullFx('fog',.3);
   if(flash>0){tg.globalCompositeOperation='lighter';tg.globalAlpha=flash*.25;tg.fillStyle='#b8a8ff';tg.fillRect(0,0,tc.width,(HOR+oy)*Q+40*Q);tg.globalAlpha=1;tg.globalCompositeOperation='source-over'}}
 // ----- sound: the game's title rain, wind and thunder, plus lapping and splashes (starts on the first tap; iOS needs one)
 let AC=null,AU={};
