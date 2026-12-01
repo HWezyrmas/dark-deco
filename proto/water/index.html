@@ -244,6 +244,7 @@ const ui=document.getElementById('ui'),tapBar=document.getElementById('tap');
 function tog(label,key){const b=document.createElement('button');b.className='bt';b.textContent=label;const s=()=>b.setAttribute('aria-pressed',S[key]);s();b.onclick=()=>{audioInit();S[key]=!S[key];s();audioMix()};ui.appendChild(b)}
 tog('Rain','rain');tog('Storm','storm');tog('Fog','fog');tog('Reflections','refl');tog('Sound','sound');
 {const b=document.createElement('button');b.className='bt';const s=()=>b.textContent='Water: '+WAVES[S.waves].n;s();b.onclick=()=>{audioInit();S.waves=(S.waves+1)%3;s();audioMix()};ui.appendChild(b)}
+{const a=document.createElement('a');a.className='bt';a.href='classic.html';a.textContent='Old water';ui.appendChild(a)}
 {const a=document.createElement('a');a.className='bt';a.href='../../';a.textContent='Back to game';ui.appendChild(a)}
 for(const [k,nm] of [['splash','Splash'],['drop','Drops'],['geyser','Geyser'],['whirl','Whirlpool'],['wave','Wave']]){const b=document.createElement('button');b.className='bt';b.textContent=nm;b.dataset.k=k;
   b.onclick=()=>{S.tap=k;[...tapBar.children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.k===k))};b.setAttribute('aria-pressed',k===S.tap);tapBar.appendChild(b)}
