@@ -1,0 +1,434 @@
+{
+"torch": {
+"id": "fire/torch",
+"anchor": "origin",
+"step": 2,
+"loop": 1,
+"opts": {
+"palette": [
+"#1a0f1f",
+"#3b1530",
+"#7a2430",
+"#c2502e",
+"#f08a3a",
+"#ffc861",
+"#ffe9a8",
+"#fff6dc"
+]
+}
+},
+"brazier": {
+"id": "fire/brazier",
+"anchor": "origin",
+"step": 2,
+"loop": 1,
+"opts": {
+"palette": [
+"#1a0f1f",
+"#3b1530",
+"#7a2430",
+"#c2502e",
+"#f08a3a",
+"#ffc861",
+"#ffe9a8",
+"#fff6dc"
+]
+}
+},
+"candle": {
+"id": "fire/candle",
+"anchor": "origin",
+"step": 2,
+"loop": 1,
+"opts": {
+"palette": [
+"#1a0f1f",
+"#3b1530",
+"#7a2430",
+"#c2502e",
+"#f08a3a",
+"#ffc861",
+"#ffe9a8",
+"#fff6dc"
+]
+}
+},
+"flames": {
+"id": "fire/campfire",
+"anchor": "origin",
+"step": 2,
+"loop": 1,
+"opts": {
+"palette": [
+"#1a0f1f",
+"#3b1530",
+"#7a2430",
+"#c2502e",
+"#f08a3a",
+"#ffc861",
+"#ffe9a8",
+"#fff6dc"
+]
+}
+},
+"firering": {
+"id": "fire/fire-ring",
+"anchor": "origin",
+"step": 2,
+"opts": {
+"palette": [
+"#1a0f1f",
+"#3b1530",
+"#7a2430",
+"#c2502e",
+"#f08a3a",
+"#ffc861",
+"#ffe9a8",
+"#fff6dc"
+]
+}
+},
+"tesla": {
+"id": "lightning/tesla-coil",
+"anchor": "origin",
+"step": 2,
+"loop": 1,
+"opts": {
+"palette": [
+"#0f102a",
+"#17304a",
+"#1f5a7a",
+"#2a8aa8",
+"#4ff0ff",
+"#a8f8ff",
+"#e8ffff",
+"#ffffff"
+]
+}
+},
+"arc": {
+"id": "lightning/spark-arc",
+"anchor": "origin",
+"step": 2,
+"loop": 1,
+"opts": {
+"palette": [
+"#0f102a",
+"#17304a",
+"#1f5a7a",
+"#2a8aa8",
+"#4ff0ff",
+"#a8f8ff",
+"#e8ffff",
+"#ffffff"
+]
+}
+},
+"strike": {
+"id": "lightning/lightning-strike",
+"anchor": "origin",
+"step": 2,
+"opts": {
+"palette": [
+"#0f102a",
+"#17304a",
+"#1f5a7a",
+"#2a8aa8",
+"#4ff0ff",
+"#a8f8ff",
+"#e8ffff",
+"#ffffff"
+]
+}
+},
+"gas": {
+"id": "nature/poison-cloud",
+"anchor": "origin",
+"step": 2,
+"loop": 1,
+"opts": {
+"palette": [
+"#120f1f",
+"#231a33",
+"#2f3a26",
+"#4f6a24",
+"#7fa62a",
+"#b8e04a",
+"#e8ff9a"
+]
+}
+},
+"tox": {
+"id": "nature/toxic-puddle",
+"anchor": "origin",
+"step": 2,
+"loop": 1,
+"opts": {
+"palette": [
+"#120f1f",
+"#231a33",
+"#2f3a26",
+"#4f6a24",
+"#7fa62a",
+"#b8e04a",
+"#e8ff9a"
+]
+}
+},
+"boom": {
+"id": "explosions/barrel-explosion",
+"anchor": "origin",
+"step": 3,
+"opts": {
+"palette": [
+"#1a0f1f",
+"#3b1530",
+"#7a2430",
+"#c2502e",
+"#f08a3a",
+"#ffc861",
+"#ffe9a8",
+"#fff6dc"
+]
+}
+},
+"smoke": {
+"id": "explosions/smoke-bomb",
+"anchor": "origin",
+"step": 3
+},
+"hands": {
+"id": "shadow/grasping-hands",
+"anchor": "origin",
+"step": 2,
+"opts": {
+"palette": [
+"#11112d",
+"#2c2a5a",
+"#5a4a8a",
+"#8a7ab8",
+"#c8bfff",
+"#e8e4ff",
+"#ffffff"
+]
+}
+},
+"poof": {
+"id": "spawn/poof",
+"anchor": "origin",
+"step": 2,
+"opts": {
+"palette": [
+"#11112d",
+"#2c2a5a",
+"#5a4a8a",
+"#8a7ab8",
+"#c8bfff",
+"#e8e4ff",
+"#ffffff"
+]
+}
+},
+"dirt": {
+"id": "explosions/dirt-explosion",
+"anchor": "origin",
+"step": 2,
+"opts": {
+"palette": [
+"#0c0a14",
+"#1e1a2a",
+"#3a3448",
+"#5e5670",
+"#8a829c",
+"#bab4c8",
+"#ece8f4"
+]
+}
+},
+"wisp": {
+"id": "critters/wisp",
+"anchor": "origin",
+"step": 2,
+"loop": 1,
+"opts": {
+"palette": [
+"#11112d",
+"#2c2a5a",
+"#5a4a8a",
+"#8a7ab8",
+"#c8bfff",
+"#e8e4ff",
+"#ffffff"
+]
+}
+},
+"bat": {
+"id": "critters/bat",
+"anchor": "origin",
+"step": 2,
+"loop": 1,
+"opts": {
+"palette": [
+"#0c0a14",
+"#1e1a2a",
+"#3a3448",
+"#5e5670",
+"#8a829c",
+"#bab4c8",
+"#ece8f4"
+]
+}
+},
+"bird": {
+"id": "critters/bird",
+"anchor": "origin",
+"step": 2,
+"loop": 1,
+"opts": {
+"palette": [
+"#0c0a14",
+"#1e1a2a",
+"#3a3448",
+"#5e5670",
+"#8a829c",
+"#bab4c8",
+"#ece8f4"
+]
+}
+},
+"drops": {
+"id": "water/rain-splash",
+"anchor": "origin",
+"step": 2,
+"loop": 1,
+"opts": {
+"palette": [
+"#0f102a",
+"#17142f",
+"#271c41",
+"#4b2d4a",
+"#704061",
+"#9a5a78",
+"#d2865a",
+"#ffe3b0"
+]
+}
+},
+"fountain": {
+"id": "water/fountain",
+"anchor": "origin",
+"step": 2,
+"loop": 1,
+"opts": {
+"palette": [
+"#0f102a",
+"#17142f",
+"#271c41",
+"#4b2d4a",
+"#704061",
+"#9a5a78",
+"#d2865a",
+"#ffe3b0"
+]
+}
+},
+"field": {
+"id": "scifi/force-field",
+"anchor": "origin",
+"step": 2,
+"loop": 1,
+"opts": {
+"palette": [
+"#0f102a",
+"#17304a",
+"#1f5a7a",
+"#2a8aa8",
+"#4ff0ff",
+"#a8f8ff",
+"#e8ffff",
+"#ffffff"
+]
+}
+},
+"chest": {
+"id": "pickups/chest-open",
+"anchor": "origin",
+"step": 2,
+"opts": {
+"palette": [
+"#1a1208",
+"#3a2810",
+"#7a5a24",
+"#c89a44",
+"#f2d27a",
+"#fff2c4",
+"#ffffff"
+]
+}
+},
+"key": {
+"id": "pickups/key-glint",
+"anchor": "origin",
+"step": 2,
+"loop": 1,
+"opts": {
+"palette": [
+"#1a1208",
+"#3a2810",
+"#7a5a24",
+"#c89a44",
+"#f2d27a",
+"#fff2c4",
+"#ffffff"
+]
+}
+},
+"coin": {
+"id": "spawn/coin-drop",
+"anchor": "origin",
+"step": 2,
+"opts": {
+"palette": [
+"#1a1208",
+"#3a2810",
+"#7a5a24",
+"#c89a44",
+"#f2d27a",
+"#fff2c4",
+"#ffffff"
+]
+}
+},
+"blinds": {
+"id": "transitions/blinds",
+"anchor": "topleft",
+"step": 2
+},
+"burn": {
+"id": "transitions/burn-away",
+"anchor": "topleft",
+"step": 2,
+"opts": {
+"palette": [
+"#1a0f1f",
+"#3b1530",
+"#7a2430",
+"#c2502e",
+"#f08a3a",
+"#ffc861",
+"#ffe9a8",
+"#fff6dc"
+]
+}
+},
+"crt": {
+"id": "transitions/crt-off",
+"anchor": "topleft",
+"step": 2
+},
+"dissolve": {
+"id": "transitions/pixel-dissolve",
+"anchor": "topleft",
+"step": 2
+}
+}

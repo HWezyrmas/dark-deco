@@ -8,7 +8,8 @@ import json,glob,os,math,sys,subprocess
 from PIL import Image
 setf,PFX=sys.argv[1],os.path.abspath(sys.argv[2])
 S=json.load(open(setf));OUT=os.path.join(os.path.dirname(os.path.abspath(setf)),'out',os.path.basename(setf)[:-5])
-D=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','pfx')+'/';man=json.load(open(D+'manifest.json'))
+D=os.environ.get('PFXOUT') or os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','pfx')+'/'   # PFXOUT=dir/ writes a separate set (e.g. proto/scene/fx/)
+os.makedirs(D,exist_ok=True);man=json.load(open(D+'manifest.json')) if os.path.exists(D+'manifest.json') else {}
 js='const ids=process.argv.slice(1);const o={};(async()=>{for(const id of ids){const m=await import(process.cwd()+"/src/fx/"+id+".js");o[id]={origin:m.meta.origin,hits:(m.act||{}).hits||[]}}console.log(JSON.stringify(o))})()'
 M=json.loads(subprocess.run(['node','-e',js]+[v['id'] for v in S.values()],cwd=PFX,capture_output=True,text=True).stdout)
 def mainhit(id,skip=0):

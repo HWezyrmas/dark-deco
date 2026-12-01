@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Dark Deco · Scene test</title>
+<style>
+html,body{margin:0;height:100%;background:#07060d;overflow:hidden;touch-action:none;font-family:-apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;left:0;top:0;image-rendering:pixelated}
+#stat,#fogc,#top{pointer-events:none}
+.bar{position:fixed;left:0;right:0;display:flex;flex-wrap:wrap;gap:5px;justify-content:center;pointer-events:none;padding:0 6px}
+#ui{top:0;padding-top:calc(env(safe-area-inset-top) + 6px)}
+#ui b{width:100%;text-align:center;color:#f2cf7a;font:600 12px/1.2 -apple-system,system-ui;letter-spacing:.18em;text-transform:uppercase;text-shadow:0 1px 3px #000}
+#tap{bottom:0;padding-bottom:calc(env(safe-area-inset-bottom) + 8px)}
+.bt{pointer-events:auto;border:1px solid #b8862e;background:rgba(14,10,24,.82);color:#e8dcc4;font:600 12px/1 -apple-system,system-ui;padding:7px 9px;border-radius:8px;text-decoration:none}
+.bt[aria-pressed="true"]{background:#f2cf7a;color:#140c22;border-color:#ffe3a8}
+.sc .bt{padding:8px 10px;font-size:12.5px}
+#hint{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 48px);text-align:center;color:#e8dcc4;font:500 12px -apple-system,system-ui;opacity:.8;text-shadow:0 1px 3px #000;pointer-events:none;padding:0 10px}
+#err{position:fixed;left:20px;right:20px;top:40%;color:#ffb0b0;text-align:center;font:500 14px -apple-system,system-ui}
+</style></head><body>
+<canvas id="gl"></canvas><canvas id="stat"></canvas><canvas id="fogc"></canvas><canvas id="top"></canvas>
+<div id="ui" class="bar"><b>Scene test</b><div class="bar sc" id="scn" style="position:static;padding:0"></div></div>
+<div id="hint"></div>
+<div id="tap" class="bar"></div>
+<script>
+(()=>{'use strict';
+/* ===== Environment scene test (2 Dec 2026). The water test's engine (proto/water) with five rooftop layouts that show the PixelFX
+   environment effects chosen for the levels, each rendered in Dark Deco colours (tools/pfx/setE.json -> ./fx, own manifest):
+   The Dock (flooded roof), Power Station (storm, tesla pylon, downed line, gas, barrels), The Divide (burning bridges),
+   Base Camp (braziers, fountain, shield dome, loot chest), Infested (hatches, hands, zombie arrivals). Switching plays a transition
+   (blinds, CRT, burn-away, pixel dissolve). Effects load per layout (never all at once; ~100 MB if they were).
+   Layers: gl (water, one pixel per game pixel) / stat (sky, roofs, props: redrawn only when the camera or a roof object changes) /
+   fogc (fog sheet, GL) / top (moving effects, rain, transitions). */
+const glc=document.getElementById('gl'),STC=document.getElementById('stat'),sg=STC.getContext('2d'),tc=document.getElementById('top'),tg=tc.getContext('2d');
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,w|0);c.height=Math.max(1,h|0);return c};
+const rnd=Math.random,TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),pick=a=>a[Math.floor(rnd()*a.length)];
+const gl=glc.getContext('webgl',{antialias:false,alpha:false});
+if(!gl){document.body.insertAdjacentHTML('beforeend','<div id="err">This test needs WebGL.</div>');return}
+let VW=345,VH=600,PX=1,Q=2,AQ=0,camKey='',stVer=0;
+const RF=mk(1,1),rg=RF.getContext('2d'),UN=mk(1,1),ug=UN.getContext('2d');
+const fc=document.getElementById('fogc'),fgl=fc.getContext('webgl',{antialias:false,alpha:true,premultipliedAlpha:true});
+function resize(){PX=Math.min(innerWidth,innerHeight)/345;VW=Math.ceil(innerWidth/PX);VH=Math.ceil(innerHeight/PX);Q=(devicePixelRatio||1)>=2&&AQ<1?2:1;camKey='';
+  glc.width=fc.width=RF.width=UN.width=VW;glc.height=fc.height=RF.height=UN.height=VH;tc.width=STC.width=VW*Q;tc.height=STC.height=VH*Q;
+  for(const c of [glc,STC,fc,tc]){c.style.width=VW*PX+'px';c.style.height=VH*PX+'px'}
+  for(const g of [tg,sg,rg,ug])g.imageSmoothingEnabled=false;gl.viewport(0,0,VW,VH);if(IM.roof)rePS()}
+// ----- world: every layout lives in the same 560 x 980 flooded block; sky above HOR
+const WW=560,WH=980,HOR=120,FACE=30;
+const cam={x:WW/2,y:470},tgt={x:WW/2,y:470};
+const W8=[1,.78,.38],WC=[.3,.95,1],WP=[1,.35,.85],WF=[1,.6,.25];
+/* Layout fields: roofs [{x,y,w,h,lit}], bridges [{x,y,w,h}], sunk (roofs under water), props [[sprite,x,y,height]], sunkp (props sticking out),
+   amb [[fx,x,y,scale,alpha,flip]] looping effects, obj [{t:'barrel'|'chest'|'hatch',x,y}] tappable, lights [[x,waterline y,width,length,colour,strength]],
+   wx: weather defaults, tr: transition into it, ev: its own events. */
+const LAYOUTS=[
+ {n:'The Dock',tr:'blinds',cam:[280,470],wx:{rain:0,storm:0,fog:.3},
+  roofs:[{x:150,y:360,w:260,h:200,lit:.55}],sunk:[{x:40,y:770,w:170,h:120}],bridges:[],
+  props:[['tower',172,378,58],['sign',300,374,36],['chimney',388,380,40],['antenna',236,370,34],['vent',205,470,22],['crates',360,505,28],['planter',275,540,28],['pylon_c',163,556,30],['pylon_p',398,556,30],['gargoyle',395,450,30]],
+  sunkp:[['pylon_p',180,800,30],['spire',90,900,40]],
+  amb:[['whirl',400,800,.8,.8],['jet',412,574,.55,1],['drops',250,440,.3,.9],['torch',232,552,.32,1],['torch',330,552,.32,1],['candle',290,418,.4,1]],
+  obj:[],lights:[[300,590,3,80,WP,1.1],[163,590,2,50,WC,.9],[398,590,2,50,WP,.9],[232,590,1.6,40,WF,.8],[330,590,1.6,40,WF,.8]],
+  ev:{birds:1,bats:1}},
+ {n:'Power Station',tr:'crt',cam:[260,430],wx:{rain:1,storm:1,fog:.25},
+  roofs:[{x:50,y:290,w:300,h:220,lit:.4},{x:380,y:560,w:150,h:150,lit:.5}],sunk:[{x:40,y:720,w:200,h:150}],bridges:[{x:350,y:600,w:30,h:16}],
+  props:[['antenna',330,310,34],['vent',80,330,22],['pylon_c',62,506,30],['pylon_c',338,506,30],['crates',470,600,28],['chimney',505,590,40],['vent',420,690,22]],
+  sunkp:[['spire',120,820,40],['pylon_p',210,760,30]],
+  amb:[['tox',290,360,.4,1],['gas',150,500,.55,.9],['tesla',140,420,.5,1],['arc',270,470,.42,1]],
+  obj:[{t:'barrel',x:228,y:330},{t:'barrel',x:246,y:338},{t:'barrel',x:430,y:640}],
+  lights:[[140,540,2.4,70,WC,1.2],[270,540,1.8,50,WC,.9],[62,540,2,50,WC,.8],[338,540,2,50,WC,.8]],
+  ev:{strikes:1}},
+ {n:'The Divide',tr:'burn',cam:[280,450],wx:{rain:0,storm:0,fog:.3},
+  roofs:[{x:40,y:300,w:190,h:240,lit:.5},{x:330,y:300,w:200,h:240,lit:.5}],sunk:[{x:190,y:720,w:180,h:130}],
+  bridges:[{x:230,y:400,w:100,h:22,burn:1},{x:230,y:490,w:100,h:18,burn:1}],
+  props:[['tower',62,320,58],['sign',420,318,36],['gargoyle',505,420,30],['planter',120,480,28],['hut',450,470,40],['pylon_p',52,536,30],['pylon_c',518,536,30],['antenna',190,316,34]],
+  sunkp:[['spire',280,800,40]],
+  amb:[['wisp',140,400,.4,.8],['wisp',430,380,.4,.8]],obj:[],
+  lights:[[52,570,2,50,WP,.9],[518,570,2,50,WC,.9],[420,570,3,60,WP,1]],
+  ev:{bridges:1,bats:1}},
+ {n:'Base Camp',tr:'blinds',cam:[280,480],wx:{rain:0,storm:0,fog:.2},
+  roofs:[{x:90,y:330,w:380,h:280,lit:.7}],sunk:[{x:30,y:780,w:200,h:130}],bridges:[],
+  props:[['tower',112,350,58],['hut',430,362,40],['planter',200,560,28],['planter',360,560,28],['crates',150,470,28],['antenna',330,346,34],['vent',420,470,22],['pylon_p',100,606,30],['pylon_c',460,606,30]],
+  sunkp:[['pylon_p',130,820,30]],
+  amb:[['fountain',280,480,.6,1],['field',280,500,1.25,.55],['brazier',118,410,.3,1],['brazier',442,410,.3,1],['brazier',118,590,.3,1],['brazier',442,590,.3,1],
+       ['candle',254,360,.35,1],['candle',270,362,.35,1],['candle',286,360,.35,1],['wisp',200,420,.35,.7]],
+  obj:[{t:'chest',x:380,y:530}],
+  lights:[[118,640,2,55,WF,1],[442,640,2,55,WF,1],[100,640,2,45,WP,.8],[460,640,2,45,WC,.8],[280,640,3,40,WC,.6]],
+  ev:{bats:1,birds:1}},
+ {n:'Infested',tr:'dissolve',cam:[300,460],wx:{rain:1,storm:0,fog:.45},
+  roofs:[{x:60,y:270,w:220,h:200,lit:.15},{x:300,y:430,w:220,h:220,lit:.1}],sunk:[{x:40,y:720,w:180,h:150}],bridges:[{x:280,y:450,w:20,h:14}],
+  props:[['chimney',90,290,40],['vent',250,300,22],['crates',110,440,28],['gargoyle',505,520,30],['pylon_c',310,646,30],['antenna',480,450,34]],
+  sunkp:[['spire',100,830,40]],
+  amb:[['tox',200,330,.4,1],['tox',440,560,.45,1],['gas',400,620,.5,.85],['wisp',160,400,.35,.6],['wisp',420,500,.35,.6]],
+  obj:[{t:'hatch',x:150,y:360},{t:'hatch',x:235,y:420},{t:'hatch',x:380,y:500},{t:'hatch',x:455,y:610}],
+  lights:[[310,680,2,50,WC,.8]],
+  ev:{zombies:1,bats:1}},
+];
+let LY=LAYOUTS[0],LI=0;
+// ----- assets
+const IM={},FXM={},load=(k,s)=>new Promise(r=>{if(IM[k])return r();const i=new Image();i.onload=()=>{IM[k]=i;r()};i.onerror=()=>r();i.src=s});
+const PS={},PS1={};const PROPK=['tower','sign','chimney','antenna','vent','crates','planter','pylon_c','pylon_p','gargoyle','spire','hut'];
+function down(im,h){const w=Math.max(1,Math.round(im.width*h/im.height));let c=im,cw=im.width,ch=im.height;while(cw/2>=w*1.05){const n=mk(cw/2,ch/2),x=n.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,cw/2|0,ch/2|0);c=n;cw=cw/2|0;ch=ch/2|0}
+  const o=mk(w,h),x=o.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,w,h);return o}
+function rePS(){for(const L of LAYOUTS)for(const [k,,,h] of [...L.props,...L.sunkp]){const im=IM['p_'+k];if(im){PS[k+h]=down(im,h*Q);PS1[k+h]=down(im,h)}}}
+const FXLOAD={};function needFx(keys){return Promise.all(keys.filter(k=>FXM[k]).map(k=>FXLOAD[k]||(FXLOAD[k]=load('fx_'+k,(FXM[k].src||'fx/')+k+'.webp'))))}
+function dropFx(keep){for(const k in FXLOAD)if(!keep.has(k)){delete FXLOAD[k];delete IM['fx_'+k]}}   // free sheets the new layout doesn't use
+const LFX={0:['whirl','jet','drops','torch','candle','bird','bat','splash','geyser','wave','blinds'],1:['tox','gas','tesla','arc','boom','firering','strike','splash','geyser','wave','crt'],
+  2:['wisp','flames','firering','smoke','bat','splash','geyser','wave','burn'],3:['fountain','field','brazier','candle','wisp','chest','coin','key','bat','bird','splash','geyser','wave','blinds'],
+  4:['tox','gas','wisp','hands','poof','dirt','smoke','bat','splash','geyser','wave','dissolve']};
+// ----- faces (front walls with windows) and walls for the ripple sim
+let FACES=[];
+function makeFaces(){FACES=LY.roofs.map(r=>{const c=mk(r.w,FACE),f=c.getContext('2d');const gr=f.createLinearGradient(0,0,0,FACE);gr.addColorStop(0,'#2a2240');gr.addColorStop(1,'#120e22');f.fillStyle=gr;f.fillRect(0,0,r.w,FACE);
+  f.fillStyle='#c9a24a';f.fillRect(0,0,r.w,2);f.fillStyle='#5a4428';f.fillRect(0,2,r.w,1);
+  for(let x=6;x<r.w-6;x+=14){f.fillStyle='rgba(0,0,0,.35)';f.fillRect(x+9,4,1,FACE-4);for(let y=8;y<FACE-4;y+=9)if(rnd()<r.lit){f.fillStyle=rnd()<.7?'#ffc861':'#ff8fd0';f.fillRect(x+2,y,5,4)}else{f.fillStyle='#0c0a16';f.fillRect(x+2,y,5,4)}}return c})}
+const CS=2,GW=WW/CS,GH=WH/CS;let HA=new Float32Array(GW*GH),HB=new Float32Array(GW*GH);const WALL=new Uint8Array(GW*GH),H8=new Uint8Array(GW*GH);
+function makeWalls(){WALL.fill(0);HA.fill(0);HB.fill(0);for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const wx=x*CS+1,wy=y*CS+1;let w=wy<HOR;
+  for(const r of LY.roofs)if(wx>r.x&&wx<r.x+r.w&&wy>r.y&&wy<r.y+r.h+FACE)w=true;for(const [,px,py,h] of LY.sunkp)if(Math.hypot(wx-px,(wy-py)*2)<h*.3)w=true;if(w)WALL[y*GW+x]=1}}
+function simStep(){const a=HA,b=HB;for(let y=1;y<GH-1;y++){let i=y*GW+1;for(let x=1;x<GW-1;x++,i++){if(WALL[i]){b[i]=0;continue}b[i]=((a[i-1]+a[i+1]+a[i-GW]+a[i+GW])*.5-b[i])*.984}}HA=b;HB=a}
+function poke(wx,wy,amp,r){const cx=wx/CS,cy=wy/CS,R=Math.max(1,r/CS);for(let y=Math.max(1,Math.floor(cy-R));y<Math.min(GH-1,cy+R+1);y++)for(let x=Math.max(1,Math.floor(cx-R));x<Math.min(GW-1,cx+R+1);x++){const d=Math.hypot(x-cx,y-cy);if(d<=R){const i=y*GW+x;if(!WALL[i])HA[i]-=amp*(.5+.5*Math.cos(Math.PI*d/R))}}}
+const onRoof=(x,y,m=0)=>LY.roofs.some(r=>x>r.x-m&&x<r.x+r.w+m&&y>r.y-m&&y<r.y+r.h+FACE+m);
+const onBridge=(x,y)=>LY.bridges.some(b=>x>b.x&&x<b.x+b.w&&y>b.y-4&&y<b.y+b.h+4);
+// ----- WebGL water (as proto/water, with up to 4 roofs for shallows and foam)
+const PAL=['#11112d','#1a1637','#261c41','#37214a','#4e2b53','#703c4a','#aa634b','#c2724a','#d88852','#eca767','#f6cd8a','#fbebc2','#232450','#3e3a72','#7a6aa8','#e8e4ff','#9a2f7a','#ff4fd8','#24708c','#4ff0ff'];
+const VS='attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+const FS=`precision highp float;
+uniform vec2 uRes,uOff,uHS;uniform float uT,uFlash,uWave,uHor,uNL,uRefl,uNI;uniform vec4 uIsl[4];
+uniform sampler2D uRefl0,uUnder,uAlb,uH,uLut;uniform vec4 uL[16];uniform vec3 uLC[16];
+float bay2(vec2 a){a=floor(a);return fract(dot(a,vec2(.5,a.y*.75)));}
+float bayer(vec2 a){return bay2(.5*a)*.25+bay2(a);}
+float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
+float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+vec2 waves(vec2 w,float t){vec2 g=vec2(0.);w.y*=1.6;
+  vec4 D[5];D[0]=vec4(.92,.38,.11,1.6);D[1]=vec4(-.55,.83,.17,2.1);D[2]=vec4(.2,-.98,.29,2.9);D[3]=vec4(-.85,-.5,.47,3.7);D[4]=vec4(.62,.78,.73,5.2);
+  for(int i=0;i<5;i++){float ph=dot(D[i].xy,w)*D[i].z+t*D[i].w;g+=D[i].xy*cos(ph)/(1.+float(i)*.6);}
+  g+=vec2(vnoise(w*.08+vec2(t*.35,0.))-.5,vnoise(w*.08+vec2(0.,t*.3)+7.)-.5)*1.2;return g;}
+float sdBox(vec2 p,vec2 c,vec2 h){vec2 d=abs(p-c)-h;return length(max(d,0.))+min(max(d.x,d.y),0.);}
+void main(){vec2 p=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y);
+  if(p.y<uHor){gl_FragColor=vec4(.07,.07,.18,1.);return;}
+  vec2 w=p-uOff;float t=uT;vec2 res=uRes;
+  vec2 hu=w/uHS;vec2 ex=vec2(2./uHS.x,0.),ey=vec2(0.,2./uHS.y);float hc=texture2D(uH,hu).r-.5;
+  vec2 nH=vec2(texture2D(uH,hu+ex).r-texture2D(uH,hu-ex).r,texture2D(uH,hu+ey).r-texture2D(uH,hu-ey).r)*4.;
+  vec2 nW=waves(w,t)*uWave*.12;vec2 n=nW+nH;
+  float far=clamp(1.-(p.y-uHor)/(res.y*.8),0.,1.);
+  float fres=clamp(mix(.22,.85,far*far)-n.y*.45,0.,.95);
+  float dI=1e4;for(int i=0;i<4;i++){if(float(i)>=uNI)break;dI=min(dI,sdBox(w,uIsl[i].xy,uIsl[i].zw));}
+  float shallow=1.-smoothstep(0.,26.,dI);
+  vec3 alb=texture2D(uAlb,(w+n*6.+vec2(-t*3.2,t*1.1))/256.).rgb;
+  alb=mix(alb*.8,alb*1.2+vec3(.03,.04,.06),shallow*.7);
+  vec4 un=texture2D(uUnder,(p+n*4.)/res);
+  float cz=vnoise(w*.21+n*2.+vec2(t*.9,t*.5))+vnoise(w*.33-vec2(t*.7,-t*.6));float caus=pow(1.-abs(cz-1.),8.);
+  alb=mix(alb,un.rgb*(.85+caus*1.3)+vec3(.02,.02,.05),un.a*.75);
+  vec4 rf=texture2D(uRefl0,(p+n*vec2(6.,10.))/res);rf*=uRefl;
+  vec3 skyc=mix(vec3(.24,.15,.33),vec3(.07,.06,.15),clamp((p.y-uHor)/160.,0.,1.));
+  vec3 col=mix(alb,mix(skyc,rf.rgb,rf.a),fres);
+  float sp=pow(clamp(.4-nW.y*2.2-nH.y*3.+.6*(vnoise(w*vec2(.5,1.4)+vec2(0.,t*2.))-.5),0.,1.),2.);
+  for(int i=0;i<16;i++){if(float(i)>=uNL)break;vec4 L=uL[i];vec2 d=p-L.xy;
+    if(d.y>-1.&&d.y<L.w*6.){float wd=L.z*(1.+max(d.y,0.)*.03);float dx=(d.x+n.x*5.)/wd;if(abs(dx)<3.){float s=exp(-dx*dx-max(d.y,0.)/L.w);col+=uLC[i]*s*(.08+2.2*sp);}}}
+  float fl=.5+.5*sin(w.x*.55+t*3.)*sin(w.y*.8-t*2.4);
+  float foam=smoothstep(.07,.2,abs(hc))*.8+(1.-smoothstep(0.,4.+3.*fl,dI))*(.4+.6*fl);
+  col=mix(col,vec3(.98,.9,.75),clamp(foam,0.,1.)*.8);
+  col+=uFlash*vec3(.35,.3,.55)*(.3+fres);
+  col*=1.-.35*smoothstep(.45,1.05,length((p/res-.5)*vec2(1.,1.3))*1.4);
+  vec3 c=floor(clamp(col+(bayer(p)-.5)*.09,0.,1.)*63.+.5);float b=c.b;
+  gl_FragColor=vec4(texture2D(uLut,(vec2(mod(b,8.),floor(b/8.))*64.+c.rg+.5)/512.).rgb,1.);}`;
+function shd(g,type,src){const s=g.createShader(type);g.shaderSource(s,src);g.compileShader(s);if(!g.getShaderParameter(s,g.COMPILE_STATUS))throw new Error(g.getShaderInfoLog(s));return s}
+function program(g,fs){const p=g.createProgram();g.attachShader(p,shd(g,g.VERTEX_SHADER,VS));g.attachShader(p,shd(g,g.FRAGMENT_SHADER,fs));g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw new Error(g.getProgramInfoLog(p));g.useProgram(p);
+  g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),g.STATIC_DRAW);const a=g.getAttribLocation(p,'a');g.enableVertexAttribArray(a);g.vertexAttribPointer(a,2,g.FLOAT,false,0,0);return p}
+const prog=program(gl,FS);
+const U={};for(const n of ['uRes','uOff','uHS','uT','uFlash','uWave','uHor','uNL','uRefl','uNI','uIsl','uRefl0','uUnder','uAlb','uH','uLut','uL','uLC'])U[n]=gl.getUniformLocation(prog,n);
+function tex(g,unit,filter,wrap){const t=g.createTexture();g.activeTexture(g.TEXTURE0+unit);g.bindTexture(g.TEXTURE_2D,t);for(const [k,v] of [[g.TEXTURE_MIN_FILTER,filter],[g.TEXTURE_MAG_FILTER,filter],[g.TEXTURE_WRAP_S,wrap],[g.TEXTURE_WRAP_T,wrap]])g.texParameteri(g.TEXTURE_2D,k,v);return t}
+const T_RF=tex(gl,0,gl.NEAREST,gl.CLAMP_TO_EDGE),T_UN=tex(gl,1,gl.NEAREST,gl.CLAMP_TO_EDGE),T_AL=tex(gl,2,gl.NEAREST,gl.REPEAT),T_H=tex(gl,3,gl.LINEAR,gl.CLAMP_TO_EDGE);
+gl.uniform1i(U.uRefl0,0);gl.uniform1i(U.uUnder,1);gl.uniform1i(U.uAlb,2);gl.uniform1i(U.uH,3);gl.uniform1i(U.uLut,4);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+{const PV=PAL.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)));const lut=new Uint8Array(512*512*4);
+  for(let b=0;b<64;b++)for(let g=0;g<64;g++)for(let r=0;r<64;r++){const cr=r/63*255,cg=g/63*255,cb=b/63*255;let bd=1e18,bi=0;
+    for(let i=0;i<PV.length;i++){const dr=(cr-PV[i][0])*.9,dg=(cg-PV[i][1])*1.2,db=(cb-PV[i][2])*.8,d=dr*dr+dg*dg+db*db;if(d<bd){bd=d;bi=i}}
+    const o=(((b>>3)*64+g)*512+(b&7)*64+r)*4;lut.set(PV[bi],o);lut[o+3]=255}
+  tex(gl,4,gl.NEAREST,gl.CLAMP_TO_EDGE);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,lut)}
+const up=(unit,t,src)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src)};
+// fog: its own small GL pass over everything (cheaper than a full-screen 2D draw)
+let FP=null,FU={},fogTex=null;
+if(fgl){FP=program(fgl,`precision highp float;uniform vec2 uRes;uniform sampler2D uFog;uniform vec4 uFogF;uniform vec2 uFogS;uniform float uFogA,uFogK;
+void main(){vec2 p=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y);vec2 fp=clamp((p-uFogF.zw)/uFogK,vec2(.5),uFogF.xy-.5);vec4 f=texture2D(uFog,(uFogS+fp)/vec2(1920.,720.));float fa=f.a*uFogA;gl_FragColor=vec4(f.rgb*fa,fa);}`);
+  for(const n of ['uRes','uFog','uFogF','uFogS','uFogA','uFogK'])FU[n]=fgl.getUniformLocation(FP,n)}
+addEventListener('resize',resize);resize();
+// ----- state
+const S={rain:false,storm:false,fog:true,refl:true,waves:1,tap:'splash',sound:true};
+const WAVES=[{n:'Calm',a:.5,s:.7},{n:'Waves',a:1,s:1},{n:'Rough',a:1.8,s:1.5}];
+let t=0,wt=0,last=0,flash=0,shk=0,nextBolt=6,nextWave=3,sprites=[],drops=[],hits=[],simAcc=0,warns=[],trans=null,evT={};
+// ----- effect sprites (top canvas). Ground effects (puddles, gas, rings) draw first, things that stand or fly after.
+const GROUND=new Set(['tox','gas','drops','whirl','firering','field','hands']);
+function fx(k,x,y,sc=.5,o={}){const m=FXM[k];if(!m||!IM['fx_'+k])return null;const s=Object.assign({k,x,y,sc,flip:false,al:1,t:0,loop:false,life:m.n*m.fd},o);sprites.push(s);return s}
+function drawFx(s,ox,oy){const m=FXM[s.k],im=IM['fx_'+s.k];if(!m||!im)return;const fi=s.loop?Math.floor(s.t/m.fd)%m.n:Math.min(m.n-1,Math.floor(s.t/m.fd));const sx=(fi%m.c)*m.w,sy=Math.floor(fi/m.c)*m.h;
+  tg.save();tg.globalAlpha=s.al;tg.translate(Math.round(s.x+ox)*Q,Math.round(s.y+oy)*Q);if(s.flip)tg.scale(-1,1);
+  tg.drawImage(im,sx,sy,m.w,m.h,-Math.round(m.ax*s.sc)*Q,-Math.round(m.ay*s.sc)*Q,Math.round(m.w*s.sc)*Q,Math.round(m.h*s.sc)*Q);tg.restore()}
+function frame0(k,fi){const m=FXM[k],im=IM['fx_'+k];if(!m||!im)return null;fi=Math.min(m.n-1,fi);return{im,sx:(fi%m.c)*m.w,sy:Math.floor(fi/m.c)*m.h,m}}
+// ----- layout switching
+function applyLayout(i){LI=i;LY=LAYOUTS[i];sprites=[];warns=[];evT={};makeFaces();makeWalls();
+  for(const o of LY.obj){o.st=0;o.tm=0}for(const b of LY.bridges){b.fire=0;b.char=0}
+  for(const [k,x,y,sc,al,fl] of LY.amb)fx(k,x,y,sc,{al,flip:!!fl,loop:true,life:1e9,t:rnd()*3});
+  S.rain=!!LY.wx.rain;S.storm=!!LY.wx.storm;S.fogA=LY.wx.fog;syncBtns();audioMix();
+  tgt.x=LY.cam[0];tgt.y=LY.cam[1];clampCam();cam.x=tgt.x;cam.y=tgt.y;camKey='';stVer++;
+  if(LY.ev.bridges)evT.ign=1.6;
+  document.getElementById('hint').textContent=HINTS[i]}
+const HINTS=['Drag to look around · tap the water','Tap a barrel · lightning hits the roofs in the storm','Tap a bridge to set it alight','Tap the chest','Tap a hatch · the dead climb up the walls'];
+function goLayout(i){if(trans||i===LI)return;const k=LAYOUTS[i].tr;const keep=new Set([...LFX[LI],...LFX[i],k]);
+  needFx([k,...LFX[i]]).then(()=>{const m=FXM[k];if(!m||!IM['fx_'+k]){applyLayout(i);dropFx(new Set(LFX[i]));return}
+    trans={k,t:0,dur:m.n*m.fd,next:i,done:false};if(k==='burn')thunder(.4)})}
+// ----- tapping
+function tapAt(wx,wy){if(trans)return;
+  for(const o of LY.obj)if(Math.hypot(wx-o.x,(wy-o.y)*1.3)<16){useObj(o);return}
+  for(const b of LY.bridges)if(b.burn&&wx>b.x-4&&wx<b.x+b.w+4&&wy>b.y-10&&wy<b.y+b.h+8){ignite(b);return}
+  if(wy<HOR+4||onRoof(wx,wy)||onBridge(wx,wy))return;const k=S.tap;
+  if(k==='splash'){splashSnd(false);fx('splash',wx,wy,.8);poke(wx,wy,2.6,8)}
+  else if(k==='drop'){for(let i=0;i<6;i++)setTimeout(()=>{splashSnd(false);const x=wx+(rnd()-.5)*36,y=wy+(rnd()-.5)*20;if(!onRoof(x,y)){poke(x,y,1.4,3);hits.push({x,y,t:0})}},i*110)}
+  else if(k==='geyser'){splashSnd(true);setTimeout(()=>splashSnd(true),1500);fx('geyser',wx,wy,.6);poke(wx,wy,4,12);setTimeout(()=>poke(wx,wy,3.5,14),1600)}
+  else if(k==='wave'){splashSnd(true);fx('wave',wx,wy,.55,{flip:rnd()<.5});for(let i=-3;i<=3;i++)poke(wx+i*9,wy,2,6)}}
+function useObj(o){if(o.st)return;
+  if(o.t==='barrel'){o.st=1;o.tm=9;stVer++;boomSnd();shk=7;flash=Math.max(flash,.5);fx('boom',o.x,o.y+4,.42);setTimeout(()=>fx('firering',o.x,o.y+6,.35),250);
+    for(const p of LY.obj)if(p!==o&&p.t==='barrel'&&!p.st&&Math.hypot(p.x-o.x,p.y-o.y)<40)setTimeout(()=>useObj(p),380)}   // chain reaction
+  else if(o.t==='chest'){o.st=1;o.tm=14;stVer++;chimeSnd();fx('chest',o.x,o.y+4,.42);setTimeout(()=>{fx('coin',o.x+4,o.y+8,.42);const k=fx('key',o.x,o.y-26,.45,{loop:true,life:9})},3200)}
+  else if(o.t==='hatch'){o.st=1;o.tm=4;hatch(o)}}
+function hatch(o){fx('hands',o.x,o.y+6,.32);groan();setTimeout(()=>{fx('poof',o.x,o.y-2,.4);},2400)}
+function ignite(b){if(b.fire>0)return;b.fire=35;b.char=1;stVer++;boomSnd(.5);fx('firering',b.x+b.w/2,b.y+b.h/2+4,.42);
+  b.fl=[];for(let x=b.x+10;x<b.x+b.w-4;x+=18)b.fl.push(fx('flames',x+(rnd()-.5)*4,b.y+b.h-2,.26+rnd()*.06,{loop:true,life:35,t:rnd(),flip:rnd()<.5}))}
+// ----- layout events
+function events(dt,ox,oy){const E=LY.ev;
+  if(E.birds){evT.bird=(evT.bird??2)-dt;if(evT.bird<=0){evT.bird=4+rnd()*6;const dir=rnd()<.5?1:-1,y=HOR+20+rnd()*(WH-HOR-200),n=2+(rnd()*3|0);
+    for(let i=0;i<n;i++)fx('bird',dir>0?cam.x-VW/2-20-i*14:cam.x+VW/2+20+i*14,y+(rnd()-.5)*20,.34,{loop:true,life:9,flip:dir<0,vx:dir*(70+rnd()*20),vy:-6+rnd()*12,fly:1})}}
+  if(E.bats){evT.bat=(evT.bat??5)-dt;if(evT.bat<=0){evT.bat=7+rnd()*8;const dir=rnd()<.5?1:-1;fx('bat',dir>0?cam.x-VW/2-20:cam.x+VW/2+20,cam.y-VH/2+40+rnd()*120,.3,{loop:true,life:8,flip:dir<0,vx:dir*90,vy:8*Math.sin(t),fly:1,bob:1})}}
+  if(E.strikes&&S.storm){evT.st=(evT.st??3)-dt;if(evT.st<=0){evT.st=3+rnd()*5;const r=pick(LY.roofs),x=r.x+20+rnd()*(r.w-40),y=r.y+20+rnd()*(r.h-30);warns.push({x,y,t:0,d:.9})}}
+  for(const w of warns){w.t+=dt;if(w.t>=w.d&&!w.hit){w.hit=1;fx('strike',w.x,w.y,.42);flash=1;shk=6;thunder(1);for(const o of LY.obj)if(o.t==='barrel'&&!o.st&&Math.hypot(o.x-w.x,o.y-w.y)<30)setTimeout(()=>useObj(o),200)}}
+  warns=warns.filter(w=>w.t<w.d+.2);
+  if(E.zombies){evT.z=(evT.z??1.5)-dt;if(evT.z<=0){evT.z=2+rnd()*2.5;if(rnd()<.5){const o=pick(LY.obj.filter(o=>!o.st));if(o){o.st=1;o.tm=4;hatch(o)}}
+      else{const r=pick(LY.roofs),side=rnd()*4|0,x=side<2?r.x+10+rnd()*(r.w-20):side===2?r.x+6:r.x+r.w-6,y=side===0?r.y+6:side===1?r.y+r.h-6:r.y+20+rnd()*(r.h-40);
+        fx(rnd()<.5?'dirt':'poof',x,y,.3);poke(x,y+(side===1?FACE+6:0),1.2,5);groan()}}
+    evT.sm=(evT.sm??6)-dt;if(evT.sm<=0){evT.sm=9+rnd()*8;const r=pick(LY.roofs);fx('smoke',r.x+r.w*(.3+rnd()*.4),r.y+r.h*(.4+rnd()*.4),.4,{al:.85})}}
+  if(E.bridges&&evT.ign!=null){evT.ign-=dt;if(evT.ign<=0){evT.ign=null;ignite(LY.bridges[0])}}
+  for(const b of LY.bridges)if(b.fire>0){b.fire-=dt;if(b.fire<=0){b.fire=0;fx('smoke',b.x+b.w/2,b.y+b.h,.32,{al:.8});stVer++}else if(rnd()<dt*3)embers.push({x:b.x+rnd()*b.w,y:b.y+rnd()*b.h,vx:(rnd()-.5)*10,vy:-18-rnd()*20,t:0,l:1+rnd()})}
+  for(const o of LY.obj)if(o.st&&o.tm>0){o.tm-=dt;if(o.tm<=0){o.st=0;stVer++;if(o.t==='barrel')fx('poof',o.x,o.y,.3)}}}
+let embers=[];
+// ----- static layer: sky, bridges, roofs, props, roof objects (redrawn only when the camera or a roof object changes)
+const moonX=()=>Math.round(VW*.72-cam.x*.05);
+function skyline(g,ox,oy,q){const hor=HOR+oy;
+  if(IM.far){const s=.55,w=IM.far.width*s,h=IM.far.height*s,x=-((cam.x*.2)%w);for(let xx=x-w;xx<VW;xx+=w)g.drawImage(IM.far,xx*q,(hor-h)*q,w*q,h*q)}
+  if(IM.near){const s=.5,w=IM.near.width*s,h=IM.near.height*s,x=-((cam.x*.45)%w);for(let xx=x-w;xx<VW;xx+=w)g.drawImage(IM.near,xx*q,(hor-h)*q,w*q,h*q)}}
+function moon(g,ox,oy,q){const mx=moonX(),my=HOR+oy-78;g.fillStyle='#e8e4ff';g.beginPath();g.arc(mx*q,my*q,9*q,0,TAU);g.fill();g.fillStyle='#b8b0dc';g.beginPath();g.arc((mx+3)*q,(my-2)*q,3*q,0,TAU);g.arc((mx-4)*q,(my+3)*q,2*q,0,TAU);g.fill()}
+function drawBridge(g,b,ox,oy){const x=(b.x+ox)*Q,y=(b.y+oy)*Q,w=b.w*Q,h=b.h*Q;g.fillStyle='rgba(5,3,12,.45)';g.fillRect(x,y+h,w,3*Q);
+  for(let i=0;i<b.w;i+=4){g.fillStyle=b.char?(i%8?'#1c1218':'#140c12'):(i%8?'#4a2e36':'#3a2430');g.fillRect(x+i*Q,y,4*Q-Q,h)}
+  g.fillStyle=b.char?'#2a1a14':'#8a6a3a';g.fillRect(x,y,w,Q);g.fillRect(x,y+h-Q,w,Q);if(b.char&&b.fire>0){g.fillStyle='#c2502e';for(let i=3;i<b.w;i+=7)g.fillRect(x+i*Q,y+(i*7%b.h)*Q,Q,Q)}}
+function drawStatic(ox,oy){const g=sg,hor=HOR+oy;g.clearRect(0,0,STC.width,STC.height);
+  if(hor>0){const gr=g.createLinearGradient(0,oy*Q,0,hor*Q);gr.addColorStop(0,'#0c0a1c');gr.addColorStop(1,'#3a2450');g.fillStyle=gr;g.fillRect(0,0,STC.width,hor*Q);moon(g,ox,oy,Q);skyline(g,ox,oy,Q)}
+  for(const b of LY.bridges)drawBridge(g,b,ox,oy);
+  LY.roofs.forEach((r,i)=>{const x=r.x+ox,y=r.y+oy;
+    if(IM.roof){g.save();g.translate(x*Q,y*Q);g.scale(Q,Q);g.fillStyle=g.createPattern(IM.roof,'repeat');g.fillRect(0,0,r.w,r.h);g.restore()}
+    g.fillStyle='#c9a24a';g.fillRect(x*Q,y*Q,r.w*Q,Q);g.fillRect(x*Q,y*Q,Q,r.h*Q);g.fillRect((x+r.w-1)*Q,y*Q,Q,r.h*Q);g.fillStyle='rgba(0,0,0,.35)';g.fillRect((x+1)*Q,(y+1)*Q,(r.w-2)*Q,2*Q);
+    g.drawImage(FACES[i],x*Q,(y+r.h)*Q,r.w*Q,FACE*Q)});
+  for(const o of LY.obj){const x=(o.x+ox)*Q,y=(o.y+oy)*Q;
+    if(o.t==='hatch'){g.fillStyle='#8a6a3a';g.fillRect(x-9*Q,y-6*Q,18*Q,12*Q);g.fillStyle=o.st?'#000':'#141020';g.fillRect(x-8*Q,y-5*Q,16*Q,10*Q);if(!o.st){g.fillStyle='#2a2238';for(let i=-6;i<8;i+=4)g.fillRect(x+i*Q,y-5*Q,Q,10*Q)}}
+    else if(!o.st){const f=frame0(o.t==='barrel'?'boom':'chest',0);if(f){const sc=.42*Q;g.drawImage(f.im,f.sx,f.sy,f.m.w,f.m.h,Math.round(x-f.m.ax*sc),Math.round(y+4*Q-f.m.ay*sc),Math.round(f.m.w*sc),Math.round(f.m.h*sc))}}}
+  for(const [k,px,py,h] of LY.props){const P=PS[k+h];if(!P)continue;g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse((px+ox)*Q,(py+oy)*Q,P.width*.4,3*Q,0,0,TAU);g.fill();g.drawImage(P,Math.round((px+ox)*Q-P.width/2),Math.round((py+oy)*Q-P.height))}}
+function drawRefl(ox,oy){const g=rg;g.clearRect(0,0,VW,VH);if(!S.refl)return;const hor=HOR+oy;
+  g.save();g.translate(0,2*hor);g.scale(1,-1);moon(g,ox,oy,1);skyline(g,ox,oy,1);g.restore();
+  LY.roofs.forEach((r,i)=>{const by=r.y+r.h+FACE+oy;g.save();g.translate(0,2*by);g.scale(1,-1);g.drawImage(FACES[i],r.x+ox,by-FACE);
+    for(const [k,px,py,h] of LY.props)if(px>r.x&&px<r.x+r.w&&py>r.y+r.h-30&&py<=r.y+r.h){const P=PS1[k+h];if(P)g.drawImage(P,Math.round(px+ox-P.width/2),Math.round(py+oy-P.height))}g.restore()});
+  for(const [k,px,py,h] of LY.sunkp){const P=PS1[k+h];if(!P)continue;const wl=py+oy,show=Math.round(P.height*.55);g.save();g.translate(0,2*wl);g.scale(1,-1);g.drawImage(P,0,0,P.width,show,Math.round(px+ox-P.width/2),wl-show,P.width,show);g.restore()}}
+function drawUnder(ox,oy){const g=ug;g.clearRect(0,0,VW,VH);
+  for(const s of LY.sunk)if(IM.roof){g.save();g.translate(s.x+ox,s.y+oy);g.fillStyle=g.createPattern(IM.roof,'repeat');g.fillRect(0,0,s.w,s.h);g.fillStyle='#c9a24a';g.fillRect(0,0,s.w,1);g.fillRect(0,0,1,s.h);g.fillRect(s.w-1,0,1,s.h);g.fillRect(0,s.h-1,s.w,1);g.restore()}
+  g.globalAlpha=.55;LY.roofs.forEach((r,i)=>g.drawImage(FACES[i],0,FACE-10,r.w,10,r.x+ox,r.y+r.h+FACE+oy,r.w,12));g.globalAlpha=1;
+  for(const [k,px,py,h] of LY.sunkp){const P=PS1[k+h];if(!P)continue;const show=Math.round(P.height*.55);g.drawImage(P,0,show,P.width,P.height-show,Math.round(px+ox-P.width/2),py+oy,P.width,P.height-show)}}
+function lights(ox,oy){const L=[[moonX(),HOR+oy,2,300,[.95,.93,1],.8]];
+  for(const [x,y,w,l,c,s] of LY.lights)L.push([x+ox,y+oy,w,l,c,s]);
+  for(const b of LY.bridges)if(b.fire>0)L.push([b.x+b.w/2+ox,b.y+b.h+oy+2,b.w*.25,40,WF,1.3*Math.min(1,b.fire/3)*(.85+.15*Math.sin(t*13))]);
+  for(const o of LY.obj)if(o.t==='barrel'&&o.st&&o.tm>7)L.push([o.x+ox,o.y+oy+40,6,60,WF,1.5]);
+  for(const [,x,y] of LY.sunkp)L.push([x+ox,y+oy+1,1.5,16,[1,.75,.45],.35]);
+  return L.slice(0,16)}
+// ----- live pixel rain
+function newDrop(any){const near=rnd()<.6,x=cam.x+(rnd()-.55)*(VW+60),ty=cam.y+(rnd()-.5)*VH*1.05,fall=200+rnd()*140;return{near,x,ty,y:any?ty-rnd()*fall:ty-fall,v:near?420+rnd()*90:280,len:near?6+(rnd()*3|0):3}}
+function rainStep(dt){const want=S.storm?240:S.rain?120:0;while(drops.length<want)drops.push(newDrop(true));if(drops.length>want)drops.length=want;
+  const sl=S.storm?.38:.22;for(const d of drops){d.y+=d.v*dt;d.x+=d.v*sl*dt;if(d.y>=d.ty){if(d.near&&d.ty>HOR+2&&!onRoof(d.x,d.ty)&&!onBridge(d.x,d.ty)){poke(d.x,d.ty,.7,2)}if(d.near)hits.push({x:d.x,y:d.ty,t:0});Object.assign(d,newDrop(false))}}
+  for(const h of hits)h.t+=dt;hits=hits.filter(h=>h.t<.18)}
+function rainDraw(ox,oy){const sl=S.storm?.38:.22;
+  for(const near of [false,true]){tg.beginPath();for(const d of drops){if(d.near!==near)continue;const x=d.x+ox,y=d.y+oy;if(y<-10||y>VH+10||x<-10||x>VW+10)continue;
+    for(let i=0;i<d.len;i++)tg.rect(Math.round(x-i*sl)*Q,Math.round(y-i)*Q,Q,Q)}tg.globalAlpha=near?.6:.28;tg.fillStyle=near?'#cfc8ff':'#8a7ab8';tg.fill()}
+  tg.globalAlpha=.8;tg.fillStyle='#e8e4ff';tg.beginPath();for(const h of hits){const x=Math.round(h.x+ox)*Q,y=Math.round(h.y+oy)*Q,u=h.t<.09?1:2;tg.rect(x-u*Q,y-u*Q,Q,Q);tg.rect(x+u*Q,y-u*Q,Q,Q)}tg.fill();tg.globalAlpha=1}
+// ----- frame
+let lastDraw=0,fpsN=0,fpsT=0,slow=0;
+function frame(now){requestAnimationFrame(frame);if(now-lastDraw<1000/60-4)return;lastDraw=now;fpsN++;
+  if(now-fpsT>=2000){const f=fpsN*1000/(now-fpsT);fpsN=0;fpsT=now;if(IM.roof){slow=f<50?slow+1:0;if(slow>=2&&AQ<1){AQ++;slow=0;resize()}document.getElementById('ui').firstChild.textContent=LY.n+' · '+Math.round(f)+' fps'}}
+  const dt=Math.min(.05,(now-last)/1000||0);last=now;t+=dt;wt+=dt*WAVES[S.waves].s;if(!FACES.length)return;
+  simAcc+=dt;let n=0;while(simAcc>=1/60&&n<3){simStep();simAcc-=1/60;n++}
+  for(const s of sprites){s.t+=dt;if(s.vx){s.x+=s.vx*dt;s.y+=(s.vy||0)*dt+(s.bob?Math.sin(s.t*5)*.6:0)}}sprites=sprites.filter(s=>s.t<s.life);
+  for(const e of embers){e.t+=dt;e.x+=e.vx*dt;e.y+=e.vy*dt}embers=embers.filter(e=>e.t<e.l);
+  if(S.storm&&!LY.ev.strikes){nextBolt-=dt;if(nextBolt<=0){flash=1;thunder(1);nextBolt=5+rnd()*8;setTimeout(()=>flash=.7,140)}}flash=Math.max(0,flash-dt*2.2);shk=Math.max(0,shk-dt*25);
+  nextWave-=dt;if(nextWave<=0){nextWave=(S.waves===2?1.6:3.5)+rnd()*3;const r=pick(LY.roofs),x=r.x+20+rnd()*(r.w-40),y=r.y+r.h+FACE;if(!onRoof(x,y+8)&&!onBridge(x,y+8)){fx('wave',x,y+6,.4,{flip:rnd()<.5,al:.85});for(let i=-2;i<=2;i++)poke(x+i*9,y+6,1.6,5)}}
+  if(rnd()<dt*(S.waves+1)*.5)poke(30+rnd()*500,HOR+40+rnd()*820,.6,3);
+  if(!drag){cam.x+=(tgt.x-cam.x)*Math.min(1,dt*6);cam.y+=(tgt.y-cam.y)*Math.min(1,dt*6)}
+  const ox=Math.round(VW/2-cam.x+(rnd()-.5)*shk),oy=Math.round(VH/2-cam.y+(rnd()-.5)*shk);
+  if(!trans||trans.t>.05)events(dt,ox,oy);rainStep(dt);
+  // water
+  const key=ox+','+oy+','+S.refl+','+stVer+','+LI;if(key!==camKey){camKey=key;drawRefl(ox,oy);drawUnder(ox,oy);up(0,T_RF,RF);up(1,T_UN,UN);drawStatic(ox,oy)}
+  if(n){for(let i=0;i<H8.length;i++){const v=128+HA[i]*48;H8[i]=v<0?0:v>255?255:v}gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,T_H);gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,GW,GH,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,H8)}
+  const L=lights(ox,oy),LA=new Float32Array(64),LC=new Float32Array(48),fm=1+flash*1.5;L.forEach((l,i)=>{LA.set([l[0]+.5,l[1]+.5,l[2],l[3]],i*4);LC.set(l[4].map(v=>v*l[5]*fm),i*3)});
+  const IS=new Float32Array(16);LY.roofs.slice(0,4).forEach((r,i)=>IS.set([r.x+r.w/2,r.y+(r.h+FACE)/2,r.w/2,(r.h+FACE)/2],i*4));
+  gl.useProgram(prog);gl.uniform2f(U.uRes,VW,VH);gl.uniform2f(U.uOff,ox,oy);gl.uniform2f(U.uHS,WW,WH);gl.uniform1f(U.uT,wt);gl.uniform1f(U.uFlash,flash);gl.uniform1f(U.uWave,WAVES[S.waves].a);gl.uniform1f(U.uHor,HOR+oy);
+  gl.uniform1f(U.uRefl,S.refl?1:0);gl.uniform4fv(U.uIsl,IS);gl.uniform1f(U.uNI,Math.min(4,LY.roofs.length));gl.uniform1f(U.uNL,L.length);gl.uniform4fv(U.uL,LA);gl.uniform3fv(U.uLC,LC);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  // fog
+  if(FP){fgl.viewport(0,0,VW,VH);fgl.clearColor(0,0,0,0);fgl.clear(fgl.COLOR_BUFFER_BIT);const fm2=FXM.fog;if(S.fog&&fm2&&fogTex){const fi=Math.floor(t/fm2.fd)%fm2.n,k=Math.max(VW/fm2.w,VH/fm2.h);
+    fgl.uniform2f(FU.uRes,VW,VH);fgl.uniform1f(FU.uFogA,S.fogA);fgl.uniform1f(FU.uFogK,k);fgl.uniform4f(FU.uFogF,fm2.w,fm2.h,(VW-fm2.w*k)/2,(VH-fm2.h*k)/2);fgl.uniform2f(FU.uFogS,(fi%fm2.c)*fm2.w,Math.floor(fi/fm2.c)*fm2.h);fgl.drawArrays(fgl.TRIANGLE_STRIP,0,4)}}
+  // moving things
+  tg.clearRect(0,0,tc.width,tc.height);
+  if(HOR+oy>0){tg.globalAlpha=.6;tg.fillStyle='#e8e4ff';for(let i=0;i<40;i++){const sx=((i*97.3-cam.x*.03)%VW+VW)%VW,sy=oy+8+((i*53.7)%(HOR-40));if((i*7+Math.floor(t*1.5))%11)tg.fillRect(Math.round(sx)*Q,Math.round(sy)*Q,Q,Q)}tg.globalAlpha=1}
+  for(const [k,px,py,h] of LY.sunkp){const P=PS[k+h];if(!P)continue;const show=Math.round(P.height*.55),bob=Math.round(Math.sin(t*1.3+px)*.6*Q);tg.drawImage(P,0,0,P.width,show,Math.round((px+ox)*Q-P.width/2),Math.round((py+oy)*Q-show+bob),P.width,show)}
+  for(const w of warns){const a=.5+.5*Math.sin(w.t*30),r=(10-w.t*6)*Q;tg.globalAlpha=a;tg.strokeStyle='#4ff0ff';tg.lineWidth=Q;tg.beginPath();tg.ellipse((w.x+ox)*Q,(w.y+oy)*Q,Math.max(Q,r),Math.max(Q,r*.5),0,0,TAU);tg.stroke();tg.globalAlpha=1}
+  for(const s of sprites)if(GROUND.has(s.k))drawFx(s,ox,oy);
+  for(const s of sprites)if(!GROUND.has(s.k)&&!s.fly)drawFx(s,ox,oy);
+  tg.fillStyle='#ffc861';for(const e of embers){tg.globalAlpha=1-e.t/e.l;tg.fillRect(Math.round(e.x+ox)*Q,Math.round(e.y+oy)*Q,Q,Q)}tg.globalAlpha=1;
+  for(const s of sprites)if(s.fly)drawFx(s,ox,oy);
+  rainDraw(ox,oy);
+  if(flash>0){tg.globalCompositeOperation='lighter';tg.globalAlpha=flash*.22;tg.fillStyle='#b8a8ff';tg.fillRect(0,0,tc.width,tc.height);tg.globalAlpha=1;tg.globalCompositeOperation='source-over'}
+  if(trans){trans.t+=dt;const m=FXM[trans.k],im=IM['fx_'+trans.k];if(!trans.done&&trans.t>=trans.dur*.5){trans.done=true;applyLayout(trans.next);dropFx(new Set([...LFX[trans.next],trans.k]))}
+    if(m&&im){const fi=Math.min(m.n-1,Math.floor(trans.t/m.fd)),k=Math.max(tc.width/m.w,tc.height/m.h);tg.drawImage(im,(fi%m.c)*m.w,Math.floor(fi/m.c)*m.h,m.w,m.h,(tc.width-m.w*k)/2,(tc.height-m.h*k)/2,m.w*k,m.h*k)}
+    if(trans.t>=trans.dur)trans=null}}
+// ----- sound (the water test's rain/wind/lapping, plus booms, chimes and groans)
+let AC=null,AU={};
+function audioInit(){if(AC){if(AC.state==='suspended')AC.resume();return}try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(_){return}
+  const master=AC.createGain();master.gain.value=S.sound?1:0;master.connect(AC.destination);AU.master=master;
+  const nb=AC.createBuffer(2,AC.sampleRate*4,AC.sampleRate);for(let c=0;c<2;c++){const d=nb.getChannelData(c);let l=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;l=l*.97+w*.03;d[i]=w*.6+l*2}}AU.nb=nb;
+  const bus=g=>{const x=AC.createGain();x.gain.value=g;x.connect(master);return x};
+  const src=(dst,f,type,fr,q,g)=>{const s=AC.createBufferSource();s.buffer=nb;s.loop=true;s.playbackRate.value=f;const bq=AC.createBiquadFilter();bq.type=type;bq.frequency.value=fr;bq.Q.value=q;const gg=AC.createGain();gg.gain.value=g;s.connect(bq);bq.connect(gg);gg.connect(dst);s.start();return bq};
+  AU.rain=bus(0);src(AU.rain,1,'highpass',3200,.5,.09);src(AU.rain,.9,'bandpass',1100,.6,.065);
+  AU.wind=bus(.6);const wind=src(AU.wind,.5,'lowpass',380,1.2,.09);const lfo=AC.createOscillator();lfo.frequency.value=.07;const lg=AC.createGain();lg.gain.value=220;lfo.connect(lg);lg.connect(wind.frequency);lfo.start();
+  AU.lap=bus(.5);const lap=src(AU.lap,.35,'lowpass',520,.8,.14);const l2=AC.createOscillator();l2.frequency.value=.45;const l2g=AC.createGain();l2g.gain.value=260;l2.connect(l2g);l2g.connect(lap.frequency);l2.start()}
+function audioMix(){if(!AC)return;const tt=AC.currentTime,set=(g,v)=>{g.gain.cancelScheduledValues(tt);g.gain.setValueAtTime(g.gain.value,tt);g.gain.linearRampToValueAtTime(v,tt+.8)};
+  set(AU.master,S.sound?1:0);set(AU.rain,S.storm?1.4:S.rain?1:0);set(AU.wind,S.storm?1.3:.6);set(AU.lap,[.35,.6,1][S.waves])}
+function noiseHit(tt,f0,f1,dur,g0){const s=AC.createBufferSource();s.buffer=AU.nb;s.loop=true;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.setValueAtTime(f0,tt);f.frequency.exponentialRampToValueAtTime(f1,tt+dur*.8);
+  const g=AC.createGain();g.gain.setValueAtTime(0,tt);g.gain.linearRampToValueAtTime(g0,tt+.02);g.gain.exponentialRampToValueAtTime(.001,tt+dur);s.connect(f);f.connect(g);g.connect(AU.master);s.start(tt,rnd()*3);s.stop(tt+dur+.1)}
+function thunder(v=1){if(!AC||!S.sound)return;const tt=AC.currentTime+.05;noiseHit(tt,2400,70,4.5,.9*v);const o=AC.createOscillator();o.frequency.setValueAtTime(48,tt);o.frequency.exponentialRampToValueAtTime(28,tt+3);const og=AC.createGain();og.gain.setValueAtTime(0,tt);og.gain.linearRampToValueAtTime(.35*v,tt+.1);og.gain.exponentialRampToValueAtTime(.001,tt+3.4);o.connect(og);og.connect(AU.master);o.start(tt);o.stop(tt+3.5)}
+function boomSnd(v=1){if(!AC||!S.sound)return;const tt=AC.currentTime;noiseHit(tt,1800,60,1.6,.9*v);const o=AC.createOscillator();o.frequency.setValueAtTime(90,tt);o.frequency.exponentialRampToValueAtTime(30,tt+.6);const og=AC.createGain();og.gain.setValueAtTime(.6*v,tt);og.gain.exponentialRampToValueAtTime(.001,tt+.8);o.connect(og);og.connect(AU.master);o.start(tt);o.stop(tt+.9)}
+function chimeSnd(){if(!AC||!S.sound)return;const tt=AC.currentTime;[660,880,1320].forEach((f,i)=>{const o=AC.createOscillator();o.type='triangle';o.frequency.value=f;const g=AC.createGain();g.gain.setValueAtTime(0,tt+i*.09);g.gain.linearRampToValueAtTime(.15,tt+i*.09+.01);g.gain.exponentialRampToValueAtTime(.001,tt+i*.09+.9);o.connect(g);g.connect(AU.master);o.start(tt+i*.09);o.stop(tt+i*.09+1)})}
+function groan(){if(!AC||!S.sound)return;const tt=AC.currentTime;const o=AC.createOscillator();o.type='sawtooth';const b=70+rnd()*30;o.frequency.setValueAtTime(b,tt);o.frequency.linearRampToValueAtTime(b*.7,tt+.9);const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=420;const g=AC.createGain();g.gain.setValueAtTime(0,tt);g.gain.linearRampToValueAtTime(.12,tt+.15);g.gain.exponentialRampToValueAtTime(.001,tt+1);o.connect(f);f.connect(g);g.connect(AU.master);o.start(tt);o.stop(tt+1.05)}
+function splashSnd(big){if(!AC||!S.sound)return;const tt=AC.currentTime;const o=AC.createOscillator();o.type='sine';o.frequency.setValueAtTime(big?260:520,tt);o.frequency.exponentialRampToValueAtTime(big?70:180,tt+.18);const og=AC.createGain();og.gain.setValueAtTime(.0001,tt);og.gain.exponentialRampToValueAtTime(big?.45:.25,tt+.01);og.gain.exponentialRampToValueAtTime(.0001,tt+.3);o.connect(og);og.connect(AU.master);o.start(tt);o.stop(tt+.32);
+  const s=AC.createBufferSource();s.buffer=AU.nb;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=big?1400:2600;f.Q.value=.8;const g=AC.createGain();g.gain.setValueAtTime(.0001,tt);g.gain.exponentialRampToValueAtTime(big?.5:.22,tt+.02);g.gain.exponentialRampToValueAtTime(.0001,tt+(big?1.4:.45));s.connect(f);f.connect(g);g.connect(AU.master);s.start(tt,Math.random()*3);s.stop(tt+1.5)}
+// ----- input: drag pans, a short tap acts
+let drag=null;
+function clampCam(){tgt.x=clamp(tgt.x,VW/2-20,WW-VW/2+20);tgt.y=clamp(tgt.y,VH/2-60,WH-VH/2+20)}
+glc.addEventListener('pointerdown',e=>{audioInit();audioMix();drag={x:e.clientX,y:e.clientY,cx:tgt.x,cy:tgt.y,moved:false,id:e.pointerId};glc.setPointerCapture(e.pointerId)});
+glc.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=(e.clientX-drag.x)/PX,dy=(e.clientY-drag.y)/PX;if(Math.hypot(dx,dy)>4)drag.moved=true;if(drag.moved){tgt.x=drag.cx-dx;tgt.y=drag.cy-dy;clampCam();cam.x=tgt.x;cam.y=tgt.y}});
+glc.addEventListener('pointerup',e=>{if(!drag)return;if(!drag.moved){const ox=Math.round(VW/2-cam.x),oy=Math.round(VH/2-cam.y);tapAt(e.clientX/PX-ox,e.clientY/PX-oy)}drag=null});
+// ----- buttons
+const ui=document.getElementById('ui'),scn=document.getElementById('scn'),tapBar=document.getElementById('tap'),BT={};
+LAYOUTS.forEach((L,i)=>{const b=document.createElement('button');b.className='bt';b.textContent=L.n;b.onclick=()=>{audioInit();goLayout(i)};BT['L'+i]=b;scn.appendChild(b)});
+function tog(label,key){const b=document.createElement('button');b.className='bt';b.textContent=label;b.onclick=()=>{audioInit();S[key]=!S[key];syncBtns();audioMix()};BT[key]=b;ui.appendChild(b)}
+tog('Rain','rain');tog('Storm','storm');tog('Fog','fog');tog('Reflections','refl');tog('Sound','sound');
+{const b=document.createElement('button');b.className='bt';b.onclick=()=>{audioInit();S.waves=(S.waves+1)%3;syncBtns();audioMix()};BT.waves=b;ui.appendChild(b)}
+{const a=document.createElement('a');a.className='bt';a.href='../water/';a.textContent='Water test';ui.appendChild(a)}
+{const a=document.createElement('a');a.className='bt';a.href='../../';a.textContent='Back to game';ui.appendChild(a)}
+function syncBtns(){for(const k of ['rain','storm','fog','refl','sound'])BT[k].setAttribute('aria-pressed',!!S[k]);BT.waves.textContent='Water: '+WAVES[S.waves].n;LAYOUTS.forEach((_,i)=>BT['L'+i].setAttribute('aria-pressed',i===LI))}
+for(const [k,nm] of [['splash','Splash'],['drop','Drops'],['geyser','Geyser'],['wave','Wave']]){const b=document.createElement('button');b.className='bt';b.textContent=nm;b.dataset.k=k;
+  b.onclick=()=>{S.tap=k;[...tapBar.children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.k===k))};b.setAttribute('aria-pressed',k===S.tap);tapBar.appendChild(b)}
+// ----- boot
+(async()=>{const Ls=[load('water','../water/water.png'),load('roof','../../floor/roof.png'),load('far','../../sky/far.png'),load('near','../../sky/near.png'),load('fx_fog','../../pfx/fog.webp')];
+  for(const p of PROPK)Ls.push(load('p_'+p,'../../props/'+p+'.png'));
+  Ls.push(fetch('fx/manifest.json').then(r=>r.json()).then(j=>Object.assign(FXM,j)).catch(()=>{}));
+  Ls.push(fetch('../water/fx/manifest.json').then(r=>r.json()).then(j=>{for(const k of ['splash','geyser','wave','whirl','jet'])if(j[k])FXM[k]=Object.assign({src:'../water/fx/'},j[k])}).catch(()=>{}));
+  Ls.push(fetch('../../pfx/manifest.json').then(r=>r.json()).then(j=>{FXM.fog=j.fog}).catch(()=>{}));
+  await Promise.all(Ls);
+  rePS();up(2,T_AL,IM.water);
+  if(FP&&IM.fx_fog){fogTex=tex(fgl,0,fgl.LINEAR,fgl.CLAMP_TO_EDGE);fgl.texImage2D(fgl.TEXTURE_2D,0,fgl.RGBA,fgl.RGBA,fgl.UNSIGNED_BYTE,IM.fx_fog);fgl.uniform1i(FU.uFog,0)}
+  const start=Math.max(0,LAYOUTS.findIndex(L=>L.n.toLowerCase().replace(/ /g,'')===(location.hash.slice(1)||'thedock')));
+  await needFx(LFX[start]);applyLayout(start);requestAnimationFrame(frame)})();
+window.__scene={S,cam,tgt,tapAt,poke,goLayout,applyLayout,get LI(){return LI},get sprites(){return sprites}};
+})();
+</script>
+</body></html>
