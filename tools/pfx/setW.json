@@ -1,0 +1,12 @@
+{
+ "ripples":  {"id":"water/ripples","anchor":"origin","step":2,"loop":1,"opts":{"palette":["#0f102a","#17142f","#271c41","#4b2d4a","#704061","#9a5a78","#d2865a","#ffe3b0"]}},
+ "splash":   {"id":"water/splash","anchor":"origin","step":1,"opts":{"palette":["#0f102a","#17142f","#271c41","#4b2d4a","#704061","#9a5a78","#d2865a","#ffe3b0"]}},
+ "drops":    {"id":"water/rain-splash","anchor":"origin","step":2,"loop":1,"opts":{"palette":["#0f102a","#17142f","#271c41","#4b2d4a","#704061","#9a5a78","#d2865a","#ffe3b0"]}},
+ "bubbles":  {"id":"water/bubbles","anchor":"origin","step":2,"loop":1,"opts":{"palette":["#0f102a","#17142f","#271c41","#4b2d4a","#704061","#9a5a78","#d2865a","#ffe3b0"]}},
+ "geyser":   {"id":"water/geyser","anchor":"origin","step":2,"opts":{"palette":["#0f102a","#17142f","#271c41","#4b2d4a","#704061","#9a5a78","#d2865a","#ffe3b0"]}},
+ "wave":     {"id":"water/wave-crash","anchor":"origin","step":2,"opts":{"palette":["#0f102a","#17142f","#271c41","#4b2d4a","#704061","#9a5a78","#d2865a","#ffe3b0"]}},
+ "whirl":    {"id":"water/whirlpool","anchor":"origin","step":2,"loop":1,"opts":{"palette":["#0f102a","#17142f","#271c41","#4b2d4a","#704061","#9a5a78","#d2865a","#ffe3b0"]}},
+ "jet":      {"id":"water/water-jet","anchor":"origin","step":2,"loop":1,"opts":{"palette":["#0f102a","#17142f","#271c41","#4b2d4a","#704061","#9a5a78","#d2865a","#ffe3b0"]}},
+ "drip":     {"id":"water/drip","anchor":"origin","step":2,"loop":1,"opts":{"palette":["#0f102a","#17142f","#271c41","#4b2d4a","#704061","#9a5a78","#d2865a","#ffe3b0"]}},
+ "rain":     {"id":"weather/rain","anchor":"topleft","step":2,"loop":1,"max":60}
+}

@@ -58,6 +58,7 @@ All of these are live and described in `CLAUDE.md` (Architecture section) and `d
 | `title/`, `lobby/`, `portraits/`, `story/`, `intro/` | 53 MB | Title key art and logo (`title/logo.webp`, source `title/src/logo.png`), placeholder story art |
 | `art/base/` | 6 MB | Zombie-pivot art for Base mode (ChatGPT batches 1-4, cleaned). See `art/base/README.md` for what is used and missing |
 | `proto/base/` | | Base-mode prototype (reference only, not ported as is) |
+| `proto/water/` | 1 MB | Water test scene (1 Dec): Hamza's water texture, the sway/ripple/reflection/foam approach and 9 PixelFX water effects in its palette. In Godot do the sway and ripples as a CanvasItem shader on the water layer instead of row-by-row copies |
 
 Not in the repo: the trailers made on 28 Nov (Hamza has the files: `Dark-Deco-Trailer-Take1.mp4`, `Dark-Deco-Trailer-Take3.mp4`, `Dark-Deco-Trailer-HD.mp4`). Keep marketing video out of git.
 

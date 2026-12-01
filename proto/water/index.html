@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Dark Deco · Water test</title>
+<style>
+html,body{margin:0;height:100%;background:#07060d;overflow:hidden;touch-action:none;font-family:-apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#ui{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) 8px 8px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;pointer-events:none}
+#ui b{width:100%;text-align:center;color:#f2cf7a;font:600 12px/1.2 -apple-system,system-ui;letter-spacing:.18em;text-transform:uppercase;text-shadow:0 1px 3px #000}
+.bt{pointer-events:auto;border:1px solid #b8862e;background:rgba(14,10,24,.82);color:#e8dcc4;font:600 12px/1 -apple-system,system-ui;padding:8px 10px;border-radius:8px}
+.bt[aria-pressed="true"]{background:#f2cf7a;color:#140c22;border-color:#ffe3a8}
+#tap{position:fixed;left:0;right:0;bottom:0;padding:8px 8px calc(env(safe-area-inset-bottom) + 10px);display:flex;flex-wrap:wrap;gap:6px;justify-content:center;pointer-events:none}
+#hint{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 58px);text-align:center;color:#e8dcc4;font:500 12px -apple-system,system-ui;opacity:.75;text-shadow:0 1px 3px #000;pointer-events:none}
+a.bt{text-decoration:none}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="ui"><b>Water test</b></div>
+<div id="hint">Drag to look around · tap the water</div>
+<div id="tap"></div>
+<script>
+(()=>{'use strict';
+// ===== Flooded-rooftop water test (1 Dec 2026). Standalone: reads ../../ assets (roof, props, sky, fog/storm sheets) and ./fx (water effects rendered from PixelFX in the texture's palette, tools/pfx/setW.json).
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,w|0);c.height=Math.max(1,h|0);return c};
+const rnd=Math.random,TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// view: about 345 game px across the short side, like the game
+let VW=345,VH=600,PX=1,buf=mk(1,1),bg=buf.getContext('2d'),wat=mk(1,1),wg=wat.getContext('2d');const M=8;
+function resize(){const dpr=Math.min(3,devicePixelRatio||1);PX=Math.min(innerWidth,innerHeight)/345;VW=Math.ceil(innerWidth/PX);VH=Math.ceil(innerHeight/PX);
+  cv.width=Math.round(innerWidth*dpr/2)*2;cv.height=Math.round(innerHeight*dpr/2)*2;buf.width=VW;buf.height=VH;wat.width=VW+M*2;wat.height=VH;bg.imageSmoothingEnabled=wg.imageSmoothingEnabled=false}
+addEventListener('resize',resize);resize();
+// ----- world (game px)
+const WW=560,WH=980,HOR=120;   // horizon: sky above, water below
+const ROOF={x:150,y:360,w:260,h:200},FACE=30;   // the island rooftop and its front wall height
+const SUNK={x:40,y:770,w:170,h:120};            // a rooftop just under the surface
+const cam={x:WW/2,y:470};
+// ----- assets
+const IM={},load=(k,s)=>new Promise(r=>{const i=new Image();i.onload=()=>{IM[k]=i;r()};i.onerror=()=>r();i.src=s});
+const FXM={};let PFXG={};
+const PROPS=[['tower',172,378,58],['sign',300,374,36],['chimney',388,380,40],['antenna',236,370,34],['vent',205,470,22],['crates',360,505,28],['planter',275,540,28],['pylon_c',163,556,30],['pylon_p',398,556,30],['gargoyle',395,450,30]];
+const SUNKP=[['pylon_p',180,800,30],['spire',90,900,40]];
+async function boot(){
+  const L=[load('water','water.png'),load('glint','glint.png'),load('roof','../../floor/roof.png'),load('far','../../sky/far.png'),load('near','../../sky/near.png')];
+  for(const p of new Set([...PROPS,...SUNKP].map(p=>p[0])))L.push(load('p_'+p,'../../props/'+p+'.png'));
+  for(const k of ['ripples','splash','geyser','wave','whirl','jet','rain'])L.push(load('fx_'+k,'fx/'+k+'.webp'));
+  for(const k of ['fog','storm'])L.push(load('fx_'+k,'../../pfx/'+k+'.webp'));
+  L.push(fetch('fx/manifest.json').then(r=>r.json()).then(j=>Object.assign(FXM,j)).catch(()=>{}));
+  L.push(fetch('../../pfx/manifest.json').then(r=>r.json()).then(j=>{FXM.fog=j.fog;FXM.storm=j.storm}).catch(()=>{}));
+  await Promise.all(L);prep();requestAnimationFrame(frame)}
+// props downscaled once with smoothing (they are painted sprites, not pixel art at this size)
+const PS={};function down(im,h){const w=Math.round(im.width*h/im.height);let c=im,cw=im.width,ch=im.height;while(cw/2>=w*1.05){const n=mk(cw/2,ch/2),x=n.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,cw/2|0,ch/2|0);c=n;cw=cw/2|0;ch=ch/2|0}
+  const o=mk(w,h),x=o.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,w,h);return o}
+let PAT={},FACEC=null,REFL=null;
+function prep(){for(const [k,,,h] of [...PROPS,...SUNKP]){const im=IM['p_'+k];if(im&&!PS[k+h])PS[k+h]=down(im,h)}
+  PAT.water=bg.createPattern(IM.water,'repeat');PAT.glint=bg.createPattern(IM.glint,'repeat');PAT.roof=bg.createPattern(IM.roof,'repeat');
+  // the island's front wall: dark deco stone with lit windows and a gold cornice
+  FACEC=mk(ROOF.w,FACE);const f=FACEC.getContext('2d');const gr=f.createLinearGradient(0,0,0,FACE);gr.addColorStop(0,'#2a2240');gr.addColorStop(1,'#120e22');f.fillStyle=gr;f.fillRect(0,0,ROOF.w,FACE);
+  f.fillStyle='#c9a24a';f.fillRect(0,0,ROOF.w,2);f.fillStyle='#5a4428';f.fillRect(0,2,ROOF.w,1);
+  for(let x=6;x<ROOF.w-6;x+=14){f.fillStyle='rgba(0,0,0,.35)';f.fillRect(x+9,4,1,FACE-4);for(let y=8;y<FACE-4;y+=9)if(rnd()<.55){f.fillStyle=rnd()<.7?'#ffc861':'#ff8fd0';f.fillRect(x+2,y,5,4)}}
+  // its reflection, flipped and darkened, drawn into the water so the waves bend it
+  REFL=mk(ROOF.w,FACE*2);const r=REFL.getContext('2d');r.save();r.translate(0,FACE*2);r.scale(1,-1);r.drawImage(FACEC,0,FACE);r.restore();
+  r.globalCompositeOperation='destination-in';const g2=r.createLinearGradient(0,0,0,FACE*2);g2.addColorStop(0,'rgba(0,0,0,.55)');g2.addColorStop(1,'rgba(0,0,0,0)');r.fillStyle=g2;r.fillRect(0,0,ROOF.w,FACE*2)}
+// ----- state and settings
+const S={rain:false,storm:false,fog:true,refl:true,waves:1,tap:'splash'};
+let t=0,last=0,ripples=[],sprites=[],flash=0,nextBolt=6,nextWave=3;
+const WAVES=[{n:'Calm',a:.6,s:.7},{n:'Waves',a:1.6,s:1},{n:'Rough',a:3.2,s:1.6}];
+// ----- effects
+function fx(k,x,y,sc=.5,flip=false,al=1,loop=false){const m=FXM[k];if(!m||!IM['fx_'+k])return null;const s={k,x,y,sc,flip,al,t:0,loop,life:m.n*m.fd};sprites.push(s);return s}
+function drawFx(s,g,ox,oy){const m=FXM[s.k],im=IM['fx_'+s.k];if(!m||!im)return;const fi=s.loop?Math.floor(s.t/m.fd)%m.n:Math.min(m.n-1,Math.floor(s.t/m.fd));
+  const sx=(fi%m.c)*m.w,sy=Math.floor(fi/m.c)*m.h;g.save();g.globalAlpha=s.al;g.translate(Math.round(s.x+ox),Math.round(s.y+oy));if(s.flip)g.scale(-1,1);
+  g.drawImage(im,sx,sy,m.w,m.h,-Math.round(m.ax*s.sc),-Math.round(m.ay*s.sc),Math.round(m.w*s.sc),Math.round(m.h*s.sc));g.restore()}
+function fullFx(k,al){const m=FXM[k],im=IM['fx_'+k];if(!m||!im||al<=0)return;const fi=Math.floor(t/m.fd)%m.n,sx=(fi%m.c)*m.w,sy=Math.floor(fi/m.c)*m.h,sc=Math.max(VW/m.w,VH/m.h);
+  bg.save();bg.globalAlpha=al;bg.imageSmoothingEnabled=false;bg.drawImage(im,sx,sy,m.w,m.h,(VW-m.w*sc)/2,(VH-m.h*sc)/2,m.w*sc,m.h*sc);bg.restore()}
+const inRoof=(x,y)=>x>ROOF.x&&x<ROOF.x+ROOF.w&&y>ROOF.y&&y<ROOF.y+ROOF.h+FACE;
+function ripple(x,y,str=1,rings=3){ripples.push({x,y,t:0,str,rings})}
+function tapAt(wx,wy){if(wy<HOR||inRoof(wx,wy))return;const k=S.tap;
+  if(k==='splash'){fx('splash',wx,wy,.8);ripple(wx,wy,1.2,3)}
+  else if(k==='geyser'){fx('geyser',wx,wy,.6);ripple(wx,wy,2,4);setTimeout(()=>ripple(wx,wy,1.4,3),1600)}
+  else if(k==='whirl'){const s=fx('whirl',wx,wy,.7,false,1,true);if(s){s.life=8;s.fade=1}ripple(wx,wy,.6,2)}
+  else if(k==='wave'){fx('wave',wx,wy,.55,rnd()<.5);ripple(wx,wy,1.6,2)}
+  else if(k==='drop'){for(let i=0;i<5;i++)setTimeout(()=>ripple(wx+(rnd()-.5)*30,wy+(rnd()-.5)*14,.5,2),i*120)}}
+// ambient: a whirlpool in the lower water, a broken pipe jetting off the island's left wall, ripples around the sunk pylon
+function ambient(){const w=fx('whirl',400,800,.8,false,1,true);if(w)w.life=1e9;const j=fx('jet',ROOF.x+ROOF.w+2,ROOF.y+ROOF.h+14,.55,false,1,true);if(j)j.life=1e9;
+  const r=fx('ripples',180,805,.6,false,.9,true);if(r)r.life=1e9;const r2=fx('ripples',90,905,.5,false,.8,true);if(r2){r2.life=1e9;r2.t=.8}}
+// ----- render
+function sky(ox,oy){const top=oy,hor=HOR+oy;if(hor<=0)return;const g=bg.createLinearGradient(0,top,0,hor);g.addColorStop(0,'#0c0a1c');g.addColorStop(1,'#3a2450');bg.fillStyle=g;bg.fillRect(0,0,VW,hor);
+  if(IM.far){const s=.55,w=IM.far.width*s,h=IM.far.height*s,x=-((cam.x*.2)%w);for(let xx=x-w;xx<VW;xx+=w)bg.drawImage(IM.far,xx,hor-h,w,h)}
+  if(IM.near){const s=.5,w=IM.near.width*s,h=IM.near.height*s,x=-((cam.x*.45)%w);for(let xx=x-w;xx<VW;xx+=w)bg.drawImage(IM.near,xx,hor-h,w,h)}}
+function water(ox,oy){const g=wg,top=Math.max(0,HOR+oy);if(top>=VH)return;g.clearRect(0,0,wat.width,VH);
+  const W=WAVES[S.waves],drift=t*6*W.s;
+  // base texture, drifting with the current
+  g.save();g.translate(Math.round(ox+M-drift*.6),Math.round(oy+drift*.25));g.fillStyle=PAT.water;g.fillRect(-ox-M+drift*.6-2,top-oy-drift*.25-2,wat.width+4,VH-top+4);g.restore();
+  // things under the surface: the sunk rooftop and the reflections, all bent by the waves below
+  g.save();g.translate(ox+M,oy);
+  if(PAT.roof){g.globalAlpha=.32;g.fillStyle=PAT.roof;g.fillRect(SUNK.x,SUNK.y,SUNK.w,SUNK.h);g.globalAlpha=.5;g.strokeStyle='#c9a24a';g.lineWidth=1;g.strokeRect(SUNK.x+.5,SUNK.y+.5,SUNK.w-1,SUNK.h-1);g.globalAlpha=1}
+  if(S.refl){g.globalAlpha=.55;if(IM.near){const s=.5,w=IM.near.width*s,h=IM.near.height*s,x=-((cam.x*.45)%w)-ox;g.save();g.translate(0,HOR*2);g.scale(1,-1);for(let xx=x-w;xx<VW-ox+w;xx+=w)g.drawImage(IM.near,xx,HOR-h,w,h);g.restore()}
+    g.globalAlpha=1;g.drawImage(REFL,ROOF.x,ROOF.y+ROOF.h+FACE);
+    for(const [k,x,y,h] of PROPS)if(y>ROOF.y+ROOF.h-40){const P=PS[k+h];if(P){g.save();g.globalAlpha=.22;g.translate(x,ROOF.y+ROOF.h+FACE);g.scale(1,-.7);g.drawImage(P,-P.width/2,-P.height-(ROOF.y+ROOF.h-y));g.restore()}}}
+  g.restore();
+  // shimmer: the glint layer drifting the other way, pulsing; brighter in a lightning flash
+  const gl=.38+.22*Math.sin(t*1.7)+flash*1.2;g.save();g.globalCompositeOperation='lighter';g.globalAlpha=clamp(gl,0,1);g.translate(Math.round(ox+M+drift*.9+31),Math.round(oy-drift*.15+57));g.fillStyle=PAT.glint;g.fillRect(-ox-M-drift*.9-33,top-oy+drift*.15-59,wat.width+4,VH-top+4);g.restore();
+  // sky glow on the far water
+  const hg=g.createLinearGradient(0,top,0,top+90);hg.addColorStop(0,'rgba(90,50,110,.45)');hg.addColorStop(1,'rgba(90,50,110,0)');g.fillStyle=hg;g.fillRect(0,top,wat.width,90);
+  // copy row by row with a sideways sway; rings push the rows near them
+  for(let y=top;y<VH;y++){const wy=y-oy;let o=W.a*(Math.sin(wy*.19+t*1.9*W.s)+.55*Math.sin(wy*.061-t*.8*W.s)+.3*Math.sin(wy*.43+t*3.1));
+    for(const r of ripples){const dy=wy-r.y,R=r.t*70;if(Math.abs(dy)<R*.45+2){const d=Math.abs(Math.abs(dy)/.45-R);if(d<14)o+=r.str*2.2*(1-r.t/2.2)*Math.cos(d*.45)*Math.sin(t*18+dy)}}
+    bg.drawImage(wat,M-Math.round(o),y,VW,1,0,y,VW,1)}}
+function rings(ox,oy){for(const r of ripples){for(let i=0;i<r.rings;i++){const tt=r.t-i*.18;if(tt<=0)continue;const R=tt*70,a=(1-tt/2.2)*(i?.55:.9)*Math.min(1,r.str);if(a<=0)continue;
+  bg.globalAlpha=a;bg.strokeStyle=i?'#9a5a78':'#ffd9a0';bg.lineWidth=1;bg.beginPath();bg.ellipse(Math.round(r.x+ox)+.5,Math.round(r.y+oy)+.5,R,R*.45,0,0,TAU);bg.stroke();
+  bg.globalAlpha=a*.5;bg.strokeStyle='#120c22';bg.beginPath();bg.ellipse(Math.round(r.x+ox)+.5,Math.round(r.y+oy)+1.5,R,R*.45,0,0,TAU);bg.stroke()}}bg.globalAlpha=1}
+function foam(x0,y0,x1,y1,ph){// lapping foam along a wall: a wet band plus bright flecks that slide and breathe
+  const L=Math.hypot(x1-x0,y1-y0),dx=(x1-x0)/L,dy=(y1-y0)/L,nx=-dy,ny=dx;
+  for(let s=0;s<L;s+=2){const lap=1.5+1.2*Math.sin(t*2.2+s*.09+ph)+.8*Math.sin(t*3.7-s*.21);const x=x0+dx*s+nx*lap,y=y0+dy*s+ny*lap;
+    bg.fillStyle='rgba(18,12,34,.55)';bg.fillRect(Math.round(x),Math.round(y),2,2);
+    const f=Math.sin(s*.7+t*4+ph*3)+Math.sin(s*.23-t*2.3);if(f>1.1){bg.fillStyle=f>1.6?'#ffe3b0':'#b88aa8';bg.fillRect(Math.round(x+nx*1.5),Math.round(y+ny*1.5),1+(f>1.5),1)}}}
+function island(ox,oy){const x=Math.round(ROOF.x+ox),y=Math.round(ROOF.y+oy);
+  bg.fillStyle='rgba(8,5,16,.6)';bg.fillRect(x-3,y+ROOF.h+FACE-2,ROOF.w+6,5);   // contact shadow on the water
+  bg.save();bg.translate(x,y);bg.fillStyle=PAT.roof;bg.fillRect(0,0,ROOF.w,ROOF.h);bg.restore();
+  bg.fillStyle='#c9a24a';bg.fillRect(x,y,ROOF.w,1);bg.fillRect(x,y,1,ROOF.h);bg.fillRect(x+ROOF.w-1,y,1,ROOF.h);bg.fillStyle='rgba(0,0,0,.35)';bg.fillRect(x+1,y+1,ROOF.w-2,2);
+  bg.drawImage(FACEC,x,y+ROOF.h);
+  foam(ROOF.x+ox,ROOF.y+ROOF.h+FACE+oy,ROOF.x+ROOF.w+ox,ROOF.y+ROOF.h+FACE+oy,0);
+  foam(ROOF.x+ox,ROOF.y+oy,ROOF.x+ox,ROOF.y+ROOF.h+FACE+oy,1.7);foam(ROOF.x+ROOF.w+ox,ROOF.y+ROOF.h+FACE+oy,ROOF.x+ROOF.w+ox,ROOF.y+oy,3.1);
+  foam(ROOF.x+ROOF.w+ox,ROOF.y+oy,ROOF.x+ox,ROOF.y+oy,4.4)}
+function props(ox,oy){for(const [k,x,y,h] of PROPS){const P=PS[k+h];if(!P)continue;bg.fillStyle='rgba(0,0,0,.35)';bg.beginPath();bg.ellipse(x+ox,y+oy,P.width*.4,3,0,0,TAU);bg.fill();bg.drawImage(P,Math.round(x+ox-P.width/2),Math.round(y+oy-P.height))}
+  // the sunk props stick out of the water: top half drawn, a foam collar at the waterline
+  for(const [k,x,y,h] of SUNKP){const P=PS[k+h];if(!P)continue;const show=Math.round(P.height*.55),bob=Math.round(Math.sin(t*1.3+x)*.6);bg.drawImage(P,0,0,P.width,show,Math.round(x+ox-P.width/2),Math.round(y+oy-show+bob),P.width,show);
+    foam(x-P.width*.42+ox,y+oy+bob,x+P.width*.42+ox,y+oy+bob,x)}}
+function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;t+=dt;requestAnimationFrame(frame);if(!PAT.water)return;
+  for(const r of ripples)r.t+=dt;ripples=ripples.filter(r=>r.t<2.2);for(const s of sprites)s.t+=dt;sprites=sprites.filter(s=>s.t<s.life);
+  if(S.rain||S.storm){const n=(S.storm?60:30)*dt,k=Math.floor(n)+(rnd()<n%1?1:0);for(let i=0;i<k;i++){const x=cam.x+(rnd()-.5)*VW,y=cam.y+(rnd()-.5)*VH;if(y>HOR&&!inRoof(x,y))ripple(x,y,.25,1+(rnd()<.3))}}
+  if(S.storm){nextBolt-=dt;if(nextBolt<=0){flash=1;nextBolt=5+rnd()*8;setTimeout(()=>flash=.7,140)}}flash=Math.max(0,flash-dt*2.2);
+  nextWave-=dt;if(nextWave<=0){nextWave=(S.waves===2?1.6:3.5)+rnd()*3;const x=ROOF.x+20+rnd()*(ROOF.w-40);fx('wave',x,ROOF.y+ROOF.h+FACE+6,.4,rnd()<.5,.85);ripple(x,ROOF.y+ROOF.h+FACE+8,.8,2)}
+  if(!drag){cam.x+=(tgt.x-cam.x)*Math.min(1,dt*6);cam.y+=(tgt.y-cam.y)*Math.min(1,dt*6)}
+  const ox=Math.round(VW/2-cam.x),oy=Math.round(VH/2-cam.y);
+  bg.globalAlpha=1;bg.globalCompositeOperation='source-over';bg.fillStyle='#07060d';bg.fillRect(0,0,VW,VH);
+  sky(ox,oy);water(ox,oy);rings(ox,oy);
+  for(const s of sprites)if(s.k==='whirl'||s.k==='ripples'){if(s.fade)s.al=Math.min(1,(s.life-s.t)/1.5);drawFx(s,bg,ox,oy)}
+  island(ox,oy);props(ox,oy);
+  for(const s of sprites)if(s.k!=='whirl'&&s.k!=='ripples')drawFx(s,bg,ox,oy);
+  if(S.fog)fullFx('fog',.35);if(S.rain||S.storm)fullFx('rain',S.storm?.9:.75);if(S.storm)fullFx('storm',.3);
+  if(flash>0){bg.globalCompositeOperation='lighter';bg.globalAlpha=flash*.35;bg.fillStyle='#b8a8ff';bg.fillRect(0,0,VW,VH);bg.globalAlpha=1;bg.globalCompositeOperation='source-over'}
+  // vignette
+  const v=bg.createRadialGradient(VW/2,VH/2,Math.min(VW,VH)*.35,VW/2,VH/2,Math.max(VW,VH)*.75);v.addColorStop(0,'rgba(5,3,12,0)');v.addColorStop(1,'rgba(5,3,12,.5)');bg.fillStyle=v;bg.fillRect(0,0,VW,VH);
+  ctx.imageSmoothingEnabled=false;ctx.drawImage(buf,0,0,VW,VH,0,0,VW*PX*cv.width/innerWidth,VH*PX*cv.width/innerWidth)}
+// ----- input: drag pans, a short tap acts on the water
+let drag=null;const tgt={x:cam.x,y:cam.y};
+function clampCam(){tgt.x=clamp(tgt.x,VW/2-20,WW-VW/2+20);tgt.y=clamp(tgt.y,VH/2-60,WH-VH/2+20)}clampCam();cam.x=tgt.x;cam.y=tgt.y;
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,cx:tgt.x,cy:tgt.y,moved:false,id:e.pointerId};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=(e.clientX-drag.x)/PX,dy=(e.clientY-drag.y)/PX;if(Math.hypot(dx,dy)>4)drag.moved=true;if(drag.moved){tgt.x=drag.cx-dx;tgt.y=drag.cy-dy;clampCam();cam.x=tgt.x;cam.y=tgt.y}});
+cv.addEventListener('pointerup',e=>{if(!drag)return;if(!drag.moved){const wx=cam.x+(e.clientX-innerWidth/2)/PX,wy=cam.y+(e.clientY-innerHeight/2)/PX;tapAt(wx,wy)}drag=null});
+// ----- buttons
+const ui=document.getElementById('ui'),tapBar=document.getElementById('tap');
+function tog(label,key){const b=document.createElement('button');b.className='bt';b.textContent=label;const s=()=>b.setAttribute('aria-pressed',S[key]);s();b.onclick=()=>{S[key]=!S[key];s()};ui.appendChild(b)}
+tog('Rain','rain');tog('Storm','storm');tog('Fog','fog');tog('Reflections','refl');
+{const b=document.createElement('button');b.className='bt';const s=()=>b.textContent='Water: '+WAVES[S.waves].n;s();b.onclick=()=>{S.waves=(S.waves+1)%3;s()};ui.appendChild(b)}
+{const a=document.createElement('a');a.className='bt';a.href='../../';a.textContent='Back to game';ui.appendChild(a)}
+for(const [k,n] of [['splash','Splash'],['drop','Drops'],['geyser','Geyser'],['whirl','Whirlpool'],['wave','Wave']]){const b=document.createElement('button');b.className='bt';b.textContent=n;b.dataset.k=k;
+  b.onclick=()=>{S.tap=k;[...tapBar.children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.k===k))};b.setAttribute('aria-pressed',k===S.tap);tapBar.appendChild(b)}
+boot().then(ambient);
+window.__water={S,cam,tgt,tapAt,ripple};
+})();
+</script>
+</body></html>
