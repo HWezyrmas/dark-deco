@@ -5,7 +5,7 @@
 <style>
 html,body{margin:0;height:100%;background:#07060d;overflow:hidden;touch-action:none;font-family:-apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
 canvas{position:fixed;left:0;top:0;image-rendering:pixelated}
-#top,#rays{pointer-events:none}
+#top,#rays,#stat{pointer-events:none}
 #ui{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) 8px 8px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;pointer-events:none}
 #ui b{width:100%;text-align:center;color:#f2cf7a;font:600 12px/1.2 -apple-system,system-ui;letter-spacing:.18em;text-transform:uppercase;text-shadow:0 1px 3px #000}
 .bt{pointer-events:auto;border:1px solid #b8862e;background:rgba(14,10,24,.82);color:#e8dcc4;font:600 12px/1 -apple-system,system-ui;padding:8px 10px;border-radius:8px}
@@ -15,7 +15,7 @@ canvas{position:fixed;left:0;top:0;image-rendering:pixelated}
 #err{position:fixed;left:20px;right:20px;top:40%;color:#ffb0b0;text-align:center;font:500 14px -apple-system,system-ui}
 a.bt{text-decoration:none}
 </style></head><body>
-<canvas id="gl"></canvas><canvas id="top"></canvas><canvas id="rays"></canvas>
+<canvas id="gl"></canvas><canvas id="stat"></canvas><canvas id="rays"></canvas><canvas id="top"></canvas>
 <div id="ui"><b>Water test</b></div>
 <div id="hint">Drag to look around · tap the water · sound on</div>
 <div id="tap"></div>
@@ -36,10 +36,10 @@ const gl=glc.getContext('webgl',{antialias:false,alpha:false,preserveDrawingBuff
 if(!gl){document.body.insertAdjacentHTML('beforeend','<div id="err">This test needs WebGL.</div>');return}
 // ----- view: about 345 game px across the short side, like the game
 let VW=345,VH=600,PX=1,Q=2;
-let AQ=0,camKey='';const STC=mk(1,1),sg=STC.getContext('2d'),RF=mk(1,1),rg=RF.getContext('2d'),UN=mk(1,1),ug=UN.getContext('2d');
+let AQ=0,camKey='';const STC=document.getElementById('stat'),sg=STC.getContext('2d'),RF=mk(1,1),rg=RF.getContext('2d'),UN=mk(1,1),ug=UN.getContext('2d');
 function resize(){PX=Math.min(innerWidth,innerHeight)/345;VW=Math.ceil(innerWidth/PX);VH=Math.ceil(innerHeight/PX);Q=(devicePixelRatio||1)>=2&&AQ<1?2:1;camKey='';
   glc.width=VW;glc.height=VH;const _rc=document.getElementById('rays');_rc.width=VW;_rc.height=VH;tc.width=STC.width=VW*Q;tc.height=STC.height=VH*Q;RF.width=UN.width=VW;RF.height=UN.height=VH;
-  for(const c of [glc,tc,document.getElementById('rays')]){c.style.width=VW*PX+'px';c.style.height=VH*PX+'px'}
+  for(const c of [glc,tc,STC,document.getElementById('rays')]){c.style.width=VW*PX+'px';c.style.height=VH*PX+'px'}
   for(const g of [tg,sg,rg,ug])g.imageSmoothingEnabled=false;gl.viewport(0,0,VW,VH);if(FACEC)rePS()}
 // ----- world (game px)
 const WW=560,WH=980,HOR=120;
@@ -73,7 +73,7 @@ const RAYGL=`uniform vec3 uSh[6];uniform vec2 uSrc,uAx,uStr;uniform float uRays;
 float rayE(vec2 w){vec2 d=w-uSrc;float r=dot(d,uAx);if(r<1.)return 0.;float ang=dot(d,vec2(-uAx.y,uAx.x))/r;if(ang<-.36||ang>.33)return 0.;float e=0.;
   for(int j=0;j<6;j++){float q=(ang-uSh[j].x)/uSh[j].y;if(abs(q)<1.){float v=1.-q*q;e+=uSh[j].z*v*sqrt(v);}}
   if(e<=0.)return 0.;float a=(ang+.36)*700./512.;float st=.5+.5*sin(a*190.+sin(uStr.x)*2.+uStr.y)*sin(a*77.-uStr.x+uStr.y*2.);
-  return e*clamp(1.3-(r-300.)/700.,0.,1.)*(.7+.45*st)*uRays;}
+  return e*clamp(1.3-(r-900.)/1000.,0.,1.)*(.7+.45*st)*uRays;}
 `;
 const FS=`precision highp float;
 uniform vec2 uRes,uOff,uHS;uniform float uT,uFlash,uWave,uHor,uNL,uRefl;uniform vec4 uIsl;
@@ -144,28 +144,30 @@ gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
 const up=(unit,t,src)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src)};
 // ----- god rays in the air: a second GL canvas at game resolution, over the island and props; posterized bands
 const rc=document.getElementById('rays'),rgl=rc.getContext('webgl',{antialias:false,alpha:true,premultipliedAlpha:true});
-const FS2=`precision highp float;uniform vec2 uRes,uOff;uniform vec4 uRoof;uniform vec3 uC[7];${RAYGL}
+const FS2=`precision highp float;uniform vec2 uRes,uOff;uniform vec4 uRoof;uniform vec3 uC[7];uniform sampler2D uFog;uniform vec4 uFogF;uniform vec2 uFogS;uniform float uFogA,uFogK;${RAYGL}
 float bay2(vec2 a){a=floor(a);return fract(dot(a,vec2(.5,a.y*.75)));}
 void main(){vec2 p=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y);vec2 w=p-uOff;float e=rayE(w);
   bool fl=w.x>uRoof.x&&w.x<uRoof.x+uRoof.z&&w.y>uRoof.y&&w.y<uRoof.y+uRoof.w;
-  e*=fl?1.5:1.;e+=(bay2(p)-.5)*.08;if(e<.07){gl_FragColor=vec4(0.);return;}
-  int lv=e>1.05?6:e>.78?5:e>.52?4:e>.3?3:2;vec3 c=uC[2];for(int i=3;i<7;i++)if(i<=lv)c=uC[i];
-  float a=fl?min(.55,e*.42):min(.3,.05+e*.22);gl_FragColor=vec4(c*a,a);}`;
-let RP=null,RU={};
+  e*=fl?1.5:1.;e+=(bay2(p)-.5)*.08;vec4 o=vec4(0.);
+  if(e>=.07){int lv=e>1.05?6:e>.78?5:e>.52?4:e>.3?3:2;vec3 c=uC[2];for(int i=3;i<7;i++)if(i<=lv)c=uC[i];
+    float a=fl?min(.55,e*.42):min(.42,.08+e*.32);o=vec4(c*a,a);}
+  if(uFogA>0.){vec2 fp=clamp((p-uFogF.zw)/uFogK,vec2(.5),uFogF.xy-.5);vec4 f=texture2D(uFog,(uFogS+fp)/vec2(1920.,720.));float fa=f.a*uFogA;o=vec4(f.rgb*fa,fa)+o*(1.-fa);}
+  gl_FragColor=o;}`;
+let RP=null,RU={},fogTex=null;
 if(rgl){const sh2=(type,src)=>{const s=rgl.createShader(type);rgl.shaderSource(s,src);rgl.compileShader(s);if(!rgl.getShaderParameter(s,rgl.COMPILE_STATUS))throw new Error(rgl.getShaderInfoLog(s));return s};
   RP=rgl.createProgram();rgl.attachShader(RP,sh2(rgl.VERTEX_SHADER,VS));rgl.attachShader(RP,sh2(rgl.FRAGMENT_SHADER,FS2));rgl.linkProgram(RP);rgl.useProgram(RP);
   rgl.bindBuffer(rgl.ARRAY_BUFFER,rgl.createBuffer());rgl.bufferData(rgl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),rgl.STATIC_DRAW);
   const a2=rgl.getAttribLocation(RP,'a');rgl.enableVertexAttribArray(a2);rgl.vertexAttribPointer(a2,2,rgl.FLOAT,false,0,0);
-  for(const n of ['uRes','uOff','uRoof','uC','uSh','uSrc','uAx','uStr','uRays'])RU[n]=rgl.getUniformLocation(RP,n);
+  for(const n of ['uRes','uOff','uRoof','uC','uFog','uFogF','uFogS','uFogA','uFogK','uSh','uSrc','uAx','uStr','uRays'])RU[n]=rgl.getUniformLocation(RP,n);
   // moonlight, from the deep violet edge to a white-hot core
   rgl.uniform3fv(RU.uC,new Float32Array(['#1a1637','#2c2a5a','#5a4a8a','#8a7ab8','#b8b0ec','#e8e4ff','#ffffff'].flatMap(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255))))}
 // the shafts: angle off the fan's axis, half width (radians), strength, breathing, sway (PixelFX god rays)
 const SHAFTS=[{c:-.27,h:.03,k:.65,b:1,sw:.006},{c:-.17,h:.022,k:.55,b:2,sw:.005},{c:-.07,h:.05,k:1,b:1,sw:.008},{c:.03,h:.018,k:.6,b:3,sw:.004},{c:.12,h:.042,k:.85,b:2,sw:.007},{c:.23,h:.026,k:.6,b:1,sw:.005}];
-const RSRC=[520,-170];const RAX=(()=>{const d=[270-RSRC[0],470-RSRC[1]],l=Math.hypot(d[0],d[1]);return[d[0]/l,d[1]/l]})(),RSEED=3;
+const RSRC=[760,-640];const RAX=(()=>{const d=[260-RSRC[0],560-RSRC[1]],l=Math.hypot(d[0],d[1]);return[d[0]/l,d[1]/l]})(),RSEED=3;
 let SHV=new Float32Array(18);
 function shafts(){const ph=TAU*t/10;SHAFTS.forEach((s,i)=>SHV.set([s.c+s.sw*Math.sin(ph+i*1.3),s.h*(1+.15*Math.sin(s.b*ph+i)),s.k*(.72+.28*Math.sin(s.b*ph+i*2.1))],i*3))}
 function rayJS(wx,wy){const dx=wx-RSRC[0],dy=wy-RSRC[1],r=dx*RAX[0]+dy*RAX[1];if(r<1)return 0;const ang=(dx*-RAX[1]+dy*RAX[0])/r;let e=0;
-  for(let j=0;j<6;j++){const q=(ang-SHV[j*3])/SHV[j*3+1];if(q>-1&&q<1){const v=1-q*q;e+=SHV[j*3+2]*v*Math.sqrt(v)}}return e*clamp(1.3-(r-300)/700,0,1)}
+  for(let j=0;j<6;j++){const q=(ang-SHV[j*3])/SHV[j*3+1];if(q>-1&&q<1){const v=1-q*q;e+=SHV[j*3+2]*v*Math.sqrt(v)}}return e*clamp(1.3-(r-900)/1000,0,1)}
 function rayUniforms(g,u,str){g.uniform3fv(u.uSh,SHV);g.uniform2f(u.uSrc,RSRC[0],RSRC[1]);g.uniform2f(u.uAx,RAX[0],RAX[1]);g.uniform2f(u.uStr,TAU*t/10,RSEED);g.uniform1f(u.uRays,str)}
 // dust motes drifting in the air, only seen where they cross a beam
 const MOTES=[...Array(90)].map(()=>({x:rnd()*WW,y:HOR-60+rnd()*(WH-HOR),a:rnd()*TAU,b:rnd()*TAU,ax:8+rnd()*14,ay:6+rnd()*10,n1:1+(rnd()*2|0),n2:1+(rnd()*2|0),big:rnd()<.4}));
@@ -207,7 +209,7 @@ function drawStatic(ox,oy){const g=sg,hor=HOR+oy;g.clearRect(0,0,STC.width,STC.h
   g.drawImage(FACEC,x*Q,(y+ROOF.h)*Q,ROOF.w*Q,FACE*Q);
   for(const [k,px,py,h] of PROPS){const P=PS[k+h];if(!P)continue;g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse((px+ox)*Q,(py+oy)*Q,P.width*.4,3*Q,0,0,TAU);g.fill();g.drawImage(P,Math.round((px+ox)*Q-P.width/2),Math.round((py+oy)*Q-P.height))}
 }
-function drawTop(ox,oy){const g=tg;g.clearRect(0,0,tc.width,tc.height);g.drawImage(STC,0,0);
+function drawTop(ox,oy){const g=tg;g.clearRect(0,0,tc.width,tc.height);
   if(HOR+oy>0){g.globalAlpha=.6;g.fillStyle='#e8e4ff';for(let i=0;i<40;i++){const sx=((i*97.3-cam.x*.03)%VW+VW)%VW,sy=oy+8+((i*53.7)%(HOR-40));if((i*7+Math.floor(t*1.5))%11)g.fillRect(Math.round(sx)*Q,Math.round(sy)*Q,Q,Q)}g.globalAlpha=1;}
   // the sunk props stick out of the water: their top half, bobbing a little
   for(const [k,px,py,h] of SUNKP){const P=PS[k+h];if(!P)continue;const show=Math.round(P.height*.55),bob=Math.round(Math.sin(t*1.3+px)*.6*Q);g.drawImage(P,0,0,P.width,show,Math.round((px+ox)*Q-P.width/2),Math.round((py+oy)*Q-show+bob),P.width,show)}}
@@ -260,11 +262,14 @@ function frame(now){requestAnimationFrame(frame);if(now-lastDraw<1000/61)return;
   gl.uniform1f(U.uRefl,S.refl?1:0);gl.uniform4f(U.uIsl,ROOF.x+ROOF.w/2,ROOF.y+(ROOF.h+FACE)/2,ROOF.w/2,(ROOF.h+FACE)/2);gl.uniform1f(U.uNL,L.length);gl.uniform4fv(U.uL,LA);gl.uniform3fv(U.uLC,LC);
   shafts();const rstr=S.rays?(S.storm?.45:1):0;rayUniforms(gl,U,rstr);
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
-  rc.style.display=AQ>=2?'none':'';if(RP&&AQ<2){rgl.viewport(0,0,VW,VH);rgl.clearColor(0,0,0,0);rgl.clear(rgl.COLOR_BUFFER_BIT);if(rstr>0){rgl.uniform2f(RU.uRes,VW,VH);rgl.uniform2f(RU.uOff,ox,oy);rgl.uniform4f(RU.uRoof,ROOF.x,ROOF.y,ROOF.w,ROOF.h);rayUniforms(rgl,RU,rstr);rgl.drawArrays(rgl.TRIANGLE_STRIP,0,4)}}
+  if(RP){rgl.viewport(0,0,VW,VH);rgl.clearColor(0,0,0,0);rgl.clear(rgl.COLOR_BUFFER_BIT);const fm=FXM.fog,fogOn=S.fog&&fm&&fogTex;
+    if(rstr>0||fogOn){rgl.uniform2f(RU.uRes,VW,VH);rgl.uniform2f(RU.uOff,ox,oy);rgl.uniform4f(RU.uRoof,ROOF.x,ROOF.y,ROOF.w,ROOF.h);rayUniforms(rgl,RU,rstr);
+      if(fogOn){const fi=Math.floor(t/fm.fd)%fm.n,k=Math.max(VW/fm.w,VH/fm.h);rgl.uniform1f(RU.uFogA,.3);rgl.uniform1f(RU.uFogK,k);rgl.uniform4f(RU.uFogF,fm.w,fm.h,(VW-fm.w*k)/2,(VH-fm.h*k)/2);rgl.uniform2f(RU.uFogS,(fi%fm.c)*fm.w,Math.floor(fi/fm.c)*fm.h)}else rgl.uniform1f(RU.uFogA,0);
+      rgl.drawArrays(rgl.TRIANGLE_STRIP,0,4)}}
   // top canvas
   drawTop(ox,oy);
   for(const s of sprites){if(s.fade)s.al=Math.min(.85,(s.life-s.t)/1.5);drawFx(s,ox,oy)}
-  if(AQ<2)motesDraw(ox,oy,S.rays?(S.storm?.45:1):0);rainDraw(ox,oy);if(S.fog)fullFx('fog',.3);
+  if(AQ<2)motesDraw(ox,oy,S.rays?(S.storm?.45:1):0);rainDraw(ox,oy);
   if(flash>0){tg.globalCompositeOperation='lighter';tg.globalAlpha=flash*.25;tg.fillStyle='#b8a8ff';tg.fillRect(0,0,tc.width,(HOR+oy)*Q+40*Q);tg.globalAlpha=1;tg.globalCompositeOperation='source-over'}}
 // ----- sound: the game's title rain, wind and thunder, plus lapping and splashes (starts on the first tap; iOS needs one)
 let AC=null,AU={};
@@ -304,7 +309,7 @@ for(const [k,nm] of [['splash','Splash'],['drop','Drops'],['geyser','Geyser'],['
   for(const k of ['splash','geyser','wave','whirl','jet'])Ls.push(load('fx_'+k,'fx/'+k+'.webp'));Ls.push(load('fx_fog','../../pfx/fog.webp'));
   Ls.push(fetch('fx/manifest.json').then(r=>r.json()).then(j=>Object.assign(FXM,j)).catch(()=>{}));
   Ls.push(fetch('../../pfx/manifest.json').then(r=>r.json()).then(j=>{FXM.fog=j.fog}).catch(()=>{}));
-  await Promise.all(Ls);prep();if(IM.water)up(2,T_AL,IM.water);
+  await Promise.all(Ls);prep();if(RP&&IM.fx_fog){fogTex=rgl.createTexture();rgl.activeTexture(rgl.TEXTURE0);rgl.bindTexture(rgl.TEXTURE_2D,fogTex);for(const [k,v] of [[rgl.TEXTURE_MIN_FILTER,rgl.LINEAR],[rgl.TEXTURE_MAG_FILTER,rgl.LINEAR],[rgl.TEXTURE_WRAP_S,rgl.CLAMP_TO_EDGE],[rgl.TEXTURE_WRAP_T,rgl.CLAMP_TO_EDGE]])rgl.texParameteri(rgl.TEXTURE_2D,k,v);rgl.texImage2D(rgl.TEXTURE_2D,0,rgl.RGBA,rgl.RGBA,rgl.UNSIGNED_BYTE,IM.fx_fog);rgl.uniform1i(RU.uFog,0)}if(IM.water)up(2,T_AL,IM.water);
   const w=fx('whirl',400,800,.8,false,.8,true);if(w)w.life=1e9;const j=fx('jet',ROOF.x+ROOF.w+2,ROOF.y+ROOF.h+14,.55,false,1,true);if(j)j.life=1e9;
   requestAnimationFrame(frame)})();
 window.__water={S,cam,tgt,tapAt,poke};
