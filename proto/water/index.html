@@ -15,7 +15,7 @@ a.bt{text-decoration:none}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="ui"><b>Water test</b></div>
-<div id="hint">Drag to look around · tap the water</div>
+<div id="hint">Drag to look around · tap the water · sound on</div>
 <div id="tap"></div>
 <script>
 (()=>{'use strict';
@@ -59,8 +59,29 @@ function prep(){for(const [k,,,h] of [...PROPS,...SUNKP]){const im=IM['p_'+k];if
   // its reflection, flipped and darkened, drawn into the water so the waves bend it
   REFL=mk(ROOF.w,FACE*2);const r=REFL.getContext('2d');r.save();r.translate(0,FACE*2);r.scale(1,-1);r.drawImage(FACEC,0,FACE);r.restore();
   r.globalCompositeOperation='destination-in';const g2=r.createLinearGradient(0,0,0,FACE*2);g2.addColorStop(0,'rgba(0,0,0,.55)');g2.addColorStop(1,'rgba(0,0,0,0)');r.fillStyle=g2;r.fillRect(0,0,ROOF.w,FACE*2)}
+// ----- sound: the game's title-screen rain, wind and thunder (game.js taBuild/taThunder), plus water lapping and splashes. Starts on the first tap (iOS needs a tap).
+let AC=null,AU={};
+function audioInit(){if(AC){if(AC.state==='suspended')AC.resume();return}try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(_){return}
+  const master=AC.createGain();master.gain.value=S.sound?1:0;master.connect(AC.destination);AU.master=master;
+  const nb=AC.createBuffer(2,AC.sampleRate*4,AC.sampleRate);for(let c=0;c<2;c++){const d=nb.getChannelData(c);let last=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;last=last*.97+w*.03;d[i]=w*.6+last*2}}AU.nb=nb;
+  const bus=(g)=>{const x=AC.createGain();x.gain.value=g;x.connect(master);return x};
+  const mk=(dst,f,type,fr,q,g)=>{const s=AC.createBufferSource();s.buffer=nb;s.loop=true;s.playbackRate.value=f;const bq=AC.createBiquadFilter();bq.type=type;bq.frequency.value=fr;bq.Q.value=q;const gg=AC.createGain();gg.gain.value=g;s.connect(bq);bq.connect(gg);gg.connect(dst);s.start();return bq};
+  // rain: the game's two noise layers, faded in and out by the Rain/Storm toggles
+  AU.rain=bus(0);mk(AU.rain,1,'highpass',3200,.5,.09);mk(AU.rain,.9,'bandpass',1100,.6,.065);
+  // wind: the game's low swept noise, louder in a storm
+  AU.wind=bus(.6);const wind=mk(AU.wind,.5,'lowpass',380,1.2,.09);const lfo=AC.createOscillator();lfo.frequency.value=.07;const lg=AC.createGain();lg.gain.value=220;lfo.connect(lg);lg.connect(wind.frequency);lfo.start();
+  // water lapping against the walls: slow swelling low noise
+  AU.lap=bus(.5);const lap=mk(AU.lap,.35,'lowpass',520,.8,.14);const l2=AC.createOscillator();l2.frequency.value=.45;const l2g=AC.createGain();l2g.gain.value=260;l2.connect(l2g);l2g.connect(lap.frequency);l2.start()}
+function audioMix(){if(!AC)return;const t=AC.currentTime,set=(g,v)=>{g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(v,t+.8)};
+  set(AU.master,S.sound?1:0);set(AU.rain,S.storm?1.4:S.rain?1:0);set(AU.wind,S.storm?1.3:.6);set(AU.lap,[.35,.6,1][S.waves])}
+function thunder(){if(!AC||!S.sound)return;const t=AC.currentTime+.05;// the game's taThunder (near)
+  const s=AC.createBufferSource();s.buffer=AU.nb;s.loop=true;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.setValueAtTime(2400,t);f.frequency.exponentialRampToValueAtTime(70,t+3.5);const g=AC.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.9,t+.03);g.gain.exponentialRampToValueAtTime(.3,t+.5);g.gain.exponentialRampToValueAtTime(.001,t+4.5);s.connect(f);f.connect(g);g.connect(AU.master);s.start(t);s.stop(t+4.6);
+  const o=AC.createOscillator();o.frequency.setValueAtTime(48,t);o.frequency.exponentialRampToValueAtTime(28,t+3);const og=AC.createGain();og.gain.setValueAtTime(0,t);og.gain.linearRampToValueAtTime(.35,t+.1);og.gain.exponentialRampToValueAtTime(.001,t+3.4);o.connect(og);og.connect(AU.master);o.start(t);o.stop(t+3.5)}
+function splashSnd(big){if(!AC||!S.sound)return;const t=AC.currentTime;// a plunk (falling sine) and a spray of noise
+  const o=AC.createOscillator();o.type='sine';o.frequency.setValueAtTime(big?260:520,t);o.frequency.exponentialRampToValueAtTime(big?70:180,t+.18);const og=AC.createGain();og.gain.setValueAtTime(.0001,t);og.gain.exponentialRampToValueAtTime(big?.45:.25,t+.01);og.gain.exponentialRampToValueAtTime(.0001,t+.3);o.connect(og);og.connect(AU.master);o.start(t);o.stop(t+.32);
+  const s=AC.createBufferSource();s.buffer=AU.nb;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=big?1400:2600;f.Q.value=.8;const g=AC.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(big?.5:.22,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+(big?1.4:.45));s.connect(f);f.connect(g);g.connect(AU.master);s.start(t,Math.random()*3);s.stop(t+1.5)}
 // ----- state and settings
-const S={rain:false,storm:false,fog:true,refl:true,waves:1,tap:'splash'};
+const S={rain:false,storm:false,fog:true,refl:true,waves:1,tap:'splash',sound:true};
 let t=0,last=0,ripples=[],sprites=[],flash=0,nextBolt=6,nextWave=3;
 const WAVES=[{n:'Calm',a:.6,s:.7},{n:'Waves',a:1.6,s:1},{n:'Rough',a:3.2,s:1.6}];
 // ----- effects
@@ -73,11 +94,11 @@ function fullFx(k,al){const m=FXM[k],im=IM['fx_'+k];if(!m||!im||al<=0)return;con
 const inRoof=(x,y)=>x>ROOF.x&&x<ROOF.x+ROOF.w&&y>ROOF.y&&y<ROOF.y+ROOF.h+FACE;
 function ripple(x,y,str=1,rings=3){ripples.push({x,y,t:0,str,rings})}
 function tapAt(wx,wy){if(wy<HOR||inRoof(wx,wy))return;const k=S.tap;
-  if(k==='splash'){fx('splash',wx,wy,.8);ripple(wx,wy,1.2,3)}
-  else if(k==='geyser'){fx('geyser',wx,wy,.6);ripple(wx,wy,2,4);setTimeout(()=>ripple(wx,wy,1.4,3),1600)}
+  if(k==='splash'){splashSnd(false);fx('splash',wx,wy,.8);ripple(wx,wy,1.2,3)}
+  else if(k==='geyser'){splashSnd(true);setTimeout(()=>splashSnd(true),1500);fx('geyser',wx,wy,.6);ripple(wx,wy,2,4);setTimeout(()=>ripple(wx,wy,1.4,3),1600)}
   else if(k==='whirl'){const s=fx('whirl',wx,wy,.7,false,1,true);if(s){s.life=8;s.fade=1}ripple(wx,wy,.6,2)}
-  else if(k==='wave'){fx('wave',wx,wy,.55,rnd()<.5);ripple(wx,wy,1.6,2)}
-  else if(k==='drop'){for(let i=0;i<5;i++)setTimeout(()=>ripple(wx+(rnd()-.5)*30,wy+(rnd()-.5)*14,.5,2),i*120)}}
+  else if(k==='wave'){splashSnd(true);fx('wave',wx,wy,.55,rnd()<.5);ripple(wx,wy,1.6,2)}
+  else if(k==='drop'){for(let i=0;i<5;i++)setTimeout(()=>{splashSnd(false);ripple(wx+(rnd()-.5)*30,wy+(rnd()-.5)*14,.5,2)},i*120)}}
 // ambient: a whirlpool in the lower water, a broken pipe jetting off the island's left wall, ripples around the sunk pylon
 function ambient(){const w=fx('whirl',400,800,.8,false,1,true);if(w)w.life=1e9;const j=fx('jet',ROOF.x+ROOF.w+2,ROOF.y+ROOF.h+14,.55,false,1,true);if(j)j.life=1e9;
   const r=fx('ripples',180,805,.6,false,.9,true);if(r)r.life=1e9;const r2=fx('ripples',90,905,.5,false,.8,true);if(r2){r2.life=1e9;r2.t=.8}}
@@ -127,7 +148,7 @@ function props(ox,oy){for(const [k,x,y,h] of PROPS){const P=PS[k+h];if(!P)contin
 function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;t+=dt;requestAnimationFrame(frame);if(!PAT.water)return;
   for(const r of ripples)r.t+=dt;ripples=ripples.filter(r=>r.t<2.2);for(const s of sprites)s.t+=dt;sprites=sprites.filter(s=>s.t<s.life);
   if(S.rain||S.storm){const n=(S.storm?60:30)*dt,k=Math.floor(n)+(rnd()<n%1?1:0);for(let i=0;i<k;i++){const x=cam.x+(rnd()-.5)*VW,y=cam.y+(rnd()-.5)*VH;if(y>HOR&&!inRoof(x,y))ripple(x,y,.25,1+(rnd()<.3))}}
-  if(S.storm){nextBolt-=dt;if(nextBolt<=0){flash=1;nextBolt=5+rnd()*8;setTimeout(()=>flash=.7,140)}}flash=Math.max(0,flash-dt*2.2);
+  if(S.storm){nextBolt-=dt;if(nextBolt<=0){flash=1;thunder();nextBolt=5+rnd()*8;setTimeout(()=>flash=.7,140)}}flash=Math.max(0,flash-dt*2.2);
   nextWave-=dt;if(nextWave<=0){nextWave=(S.waves===2?1.6:3.5)+rnd()*3;const x=ROOF.x+20+rnd()*(ROOF.w-40);fx('wave',x,ROOF.y+ROOF.h+FACE+6,.4,rnd()<.5,.85);ripple(x,ROOF.y+ROOF.h+FACE+8,.8,2)}
   if(!drag){cam.x+=(tgt.x-cam.x)*Math.min(1,dt*6);cam.y+=(tgt.y-cam.y)*Math.min(1,dt*6)}
   const ox=Math.round(VW/2-cam.x),oy=Math.round(VH/2-cam.y);
@@ -144,14 +165,14 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;t+=dt;req
 // ----- input: drag pans, a short tap acts on the water
 let drag=null;const tgt={x:cam.x,y:cam.y};
 function clampCam(){tgt.x=clamp(tgt.x,VW/2-20,WW-VW/2+20);tgt.y=clamp(tgt.y,VH/2-60,WH-VH/2+20)}clampCam();cam.x=tgt.x;cam.y=tgt.y;
-cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,cx:tgt.x,cy:tgt.y,moved:false,id:e.pointerId};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointerdown',e=>{audioInit();audioMix();drag={x:e.clientX,y:e.clientY,cx:tgt.x,cy:tgt.y,moved:false,id:e.pointerId};cv.setPointerCapture(e.pointerId)});
 cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=(e.clientX-drag.x)/PX,dy=(e.clientY-drag.y)/PX;if(Math.hypot(dx,dy)>4)drag.moved=true;if(drag.moved){tgt.x=drag.cx-dx;tgt.y=drag.cy-dy;clampCam();cam.x=tgt.x;cam.y=tgt.y}});
 cv.addEventListener('pointerup',e=>{if(!drag)return;if(!drag.moved){const wx=cam.x+(e.clientX-innerWidth/2)/PX,wy=cam.y+(e.clientY-innerHeight/2)/PX;tapAt(wx,wy)}drag=null});
 // ----- buttons
 const ui=document.getElementById('ui'),tapBar=document.getElementById('tap');
-function tog(label,key){const b=document.createElement('button');b.className='bt';b.textContent=label;const s=()=>b.setAttribute('aria-pressed',S[key]);s();b.onclick=()=>{S[key]=!S[key];s()};ui.appendChild(b)}
-tog('Rain','rain');tog('Storm','storm');tog('Fog','fog');tog('Reflections','refl');
-{const b=document.createElement('button');b.className='bt';const s=()=>b.textContent='Water: '+WAVES[S.waves].n;s();b.onclick=()=>{S.waves=(S.waves+1)%3;s()};ui.appendChild(b)}
+function tog(label,key){const b=document.createElement('button');b.className='bt';b.textContent=label;const s=()=>b.setAttribute('aria-pressed',S[key]);s();b.onclick=()=>{audioInit();S[key]=!S[key];s();audioMix()};ui.appendChild(b)}
+tog('Rain','rain');tog('Storm','storm');tog('Fog','fog');tog('Reflections','refl');tog('Sound','sound');
+{const b=document.createElement('button');b.className='bt';const s=()=>b.textContent='Water: '+WAVES[S.waves].n;s();b.onclick=()=>{audioInit();S.waves=(S.waves+1)%3;s();audioMix()};ui.appendChild(b)}
 {const a=document.createElement('a');a.className='bt';a.href='../../';a.textContent='Back to game';ui.appendChild(a)}
 for(const [k,n] of [['splash','Splash'],['drop','Drops'],['geyser','Geyser'],['whirl','Whirlpool'],['wave','Wave']]){const b=document.createElement('button');b.className='bt';b.textContent=n;b.dataset.k=k;
   b.onclick=()=>{S.tap=k;[...tapBar.children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.k===k))};b.setAttribute('aria-pressed',k===S.tap);tapBar.appendChild(b)}
