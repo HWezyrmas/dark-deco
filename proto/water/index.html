@@ -213,7 +213,7 @@ function rainDraw(ox,oy){const sl=S.storm?.38:.22;
   tg.globalAlpha=.8;tg.fillStyle='#e8e4ff';for(const h of hits){const x=Math.round(h.x+ox)*Q,y=Math.round(h.y+oy)*Q,u=h.t<.09?1:2;tg.fillRect(x-u*Q,y-u*Q,Q,Q);tg.fillRect(x+u*Q,y-u*Q,Q,Q)}tg.globalAlpha=1}
 // ----- frame
 let lastDraw=0,fpsN=0,fpsT=0,slow=0;const fpsEl=document.getElementById('hint');
-function frame(now){requestAnimationFrame(frame);if(now-lastDraw<1000/61)return;lastDraw=now;fpsN++;
+function frame(now){requestAnimationFrame(frame);if(now-lastDraw<1000/60-4)return;   /* tolerance: on 120 Hz screens two frames can add up to a hair under 16.7 ms, and a tight cap then skipped to every third frame (40 fps) */lastDraw=now;fpsN++;
   if(now-fpsT>=2000){const f=fpsN*1000/(now-fpsT);fpsN=0;fpsT=now;if(FACEC){slow=f<50?slow+1:0;if(slow>=2&&AQ<2){AQ++;slow=0;resize()}fpsEl.textContent=Math.round(f)+' fps · quality '+['high','medium','low'][AQ]+' · drag to look around · tap the water'}}
   const dt=Math.min(.05,(now-last)/1000||0);last=now;t+=dt;wt+=dt*WAVES[S.waves].s;if(!FACEC)return;
   simAcc+=dt;let n=0;while(simAcc>=1/60&&n<3){simStep();simAcc-=1/60;n++}
