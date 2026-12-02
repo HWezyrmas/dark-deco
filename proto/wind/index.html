@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Dark Deco · Wind test</title>
+<style>
+html,body{margin:0;height:100%;background:#0d111f;overflow:hidden;touch-action:none;font-family:-apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+#cv{position:fixed;left:0;top:0;image-rendering:pixelated}
+.bar{position:fixed;left:0;right:0;display:flex;flex-wrap:wrap;gap:5px;justify-content:center;padding:0 8px;pointer-events:none}
+#ui{top:0;padding-top:calc(env(safe-area-inset-top) + 6px)}
+#ui b{width:100%;text-align:center;color:#f2cf7a;font:600 12px/1.2 -apple-system,system-ui;letter-spacing:.18em;text-transform:uppercase;text-shadow:0 1px 3px #000}
+.bt{pointer-events:auto;border:1px solid #b8862e;background:rgba(14,10,24,.82);color:#e8dcc4;font:600 12px/1 -apple-system,system-ui;padding:7px 9px;border-radius:8px;text-decoration:none}
+.bt[aria-pressed="true"]{background:#f2cf7a;color:#140c22;border-color:#ffe3a8}
+#ctl{bottom:0;padding-bottom:calc(env(safe-area-inset-bottom) + 10px);flex-direction:column;align-items:stretch;gap:6px}
+.sl{pointer-events:auto;display:flex;align-items:center;gap:8px;background:rgba(14,10,24,.78);border:1px solid #5a4428;border-radius:10px;padding:6px 10px;color:#e8dcc4;font:600 12px -apple-system,system-ui}
+.sl span{width:52px}.sl em{width:62px;text-align:right;font-style:normal;color:#f2cf7a}
+input[type=range]{flex:1;accent-color:#f2cf7a;height:26px}
+#hint{color:#e8dcc4;font:500 12px -apple-system,system-ui;text-align:center;opacity:.8;text-shadow:0 1px 3px #000}
+</style></head><body>
+<canvas id="cv"></canvas>
+<div id="ui" class="bar"><b>Wind test</b></div>
+<div id="ctl" class="bar">
+  <div id="hint">Tap the sky for a gust · drag the sliders · Auto keeps the wind changing</div>
+  <div class="sl"><span>Wind</span><input id="sW" type="range" min="0" max="100" value="45"><em id="vW"></em></div>
+  <div class="sl"><span>Gusts</span><input id="sG" type="range" min="0" max="100" value="60"><em id="vG"></em></div>
+</div>
+<script>
+(()=>{'use strict';
+/* ===== Wind test (2 Dec 2026): a tree pushed by a blizzard, with variable wind.
+   Snow, blown sheets, spindrift and grains are the PixelFX weather/blizzard effect (after Sprite Fusion's snow, MIT) ported to run
+   live instead of as a baked 8 s loop, so they follow the wind: speed, slant, streak length, density and haze all come from it.
+   One wind field drives everything: base strength x direction, plus gust waves that roll across the screen in the wind's direction
+   (you see a gust in the snow sheets, then it reaches the tree), plus turbulence. The tree is a branch skeleton; every branch is a
+   damped spring (stiffer and slower near the trunk, light and quick at the twigs) pulled toward a bend set by the wind at its tip.
+   Leaves tear off in strong gusts, snow drops off shaken branches, a hanging lantern swings. Everything is drawn into one pixel
+   buffer at game resolution (no smoothing) and scaled up with nearest. */
+const cv=document.getElementById('cv'),cx=cv.getContext('2d');
+const rnd=Math.random,TAU=Math.PI*2,clamp=(v,a,b)=>v<a?a:v>b?b:v,mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+const hex=h=>{const n=parseInt(h.slice(1),16);return 0xff000000|((n&255)<<16)|(n&0xff00)|(n>>16)};   // #rrggbb -> ABGR (little-endian ImageData)
+const C=['#0d111f','#182035','#27324d','#3e4d6e','#64779c','#9cb0d0','#d8e4f6','#ffffff'].map(hex);   // blizzard palette
+const BARK=['#0e0a12','#1c141c','#33232c','#53363c','#7a5048'].map(hex),LEAF=['#24101e','#45182a','#6e2636','#9c4038','#cc7448','#eaa760'].map(hex);
+const GOLD=hex('#c9a24a'),POST=hex('#141a2c'),WARM=hex('#ffd890');
+// ----- view: ~240 game px across the short side, so the pixels read clearly
+let W=240,H=520,PX=1,IMD=null,B=null,BG=null;
+function resize(){PX=Math.min(innerWidth,innerHeight)/240;W=Math.ceil(innerWidth/PX);H=Math.ceil(innerHeight/PX);cv.width=W;cv.height=H;cv.style.width=W*PX+'px';cv.style.height=H*PX+'px';
+  IMD=cx.createImageData(W,H);B=new Uint32Array(IMD.data.buffer);makeBG();makeTree();makeSnow()}
+const GY=()=>H-Math.round(150/PX*1.0)-6;   // ground line, kept above the sliders   // ground line
+const bank=x=>GY()+2.5*Math.sin(x*.045+2)+1.6*Math.sin(x*.13+1)+(x>W*.3&&x<W*.6?-3*Math.sin((x-W*.3)/(W*.3)*Math.PI):0);
+// ----- pixel ops on the buffer
+function px(x,y,c,a=1){x|=0;y|=0;if(x<0||y<0||x>=W||y>=H)return;const i=y*W+x;if(a>=.99){B[i]=c;return}if(a<=.01)return;const d=B[i];
+  const r=d&255,g=(d>>8)&255,b=(d>>16)&255;B[i]=0xff000000|((b+(((c>>16)&255)-b)*a)<<16)|((g+(((c>>8)&255)-g)*a)<<8)|(r+((c&255)-r)*a)}
+function add(x,y,r,g,b){x|=0;y|=0;if(x<0||y<0||x>=W||y>=H)return;const i=y*W+x,d=B[i];B[i]=0xff000000|(Math.min(255,((d>>16)&255)+b)<<16)|(Math.min(255,((d>>8)&255)+g)<<8)|Math.min(255,(d&255)+r)}
+function line(x0,y0,x1,y1,c,a=1){const n=Math.max(1,Math.ceil(Math.max(Math.abs(x1-x0),Math.abs(y1-y0))));for(let i=0;i<=n;i++)px(x0+(x1-x0)*i/n+.5,y0+(y1-y0)*i/n+.5,c,a)}
+const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>v/16-.47);const bay=(x,y)=>BAY[((y&3)<<2)|(x&3)];
+// ----- value noise: 1D for wind, a wrapping 2D field for the blown sheets (like the blizzard's field())
+const hsh=n=>{n=(n<<13)^n;return((n*(n*n*15731+789221)+1376312589)&0x7fffffff)/0x7fffffff};
+const n1=x=>{const i=Math.floor(x),f=x-i,u=f*f*(3-2*f);return mix(hsh(i),hsh(i+1),u)};
+const FW=256,FH=128,F=new Float32Array(FW*FH);{const g=(x,y,s)=>hsh(((x%s+s)%s)*7919+((y%s+s)%s)*104729+s);
+  for(let y=0;y<FH;y++)for(let x=0;x<FW;x++){let v=0,a=.55;for(const s of [16,32,64]){const sx=x*s/FW,sy=y*s/FW,ix=Math.floor(sx),iy=Math.floor(sy),fx=sx-ix,fy=sy-iy,ux=fx*fx*(3-2*fx),uy=fy*fy*(3-2*fy);
+    v+=a*mix(mix(g(ix,iy,s),g(ix+1,iy,s),ux),mix(g(ix,iy+1,s),g(ix+1,iy+1,s),ux),uy);a*=.5}F[y*FW+x]=v/1.0}}
+function samp(x,y){x=((x%FW)+FW)%FW;y=((y%FH)+FH)%FH;const ix=x|0,iy=y|0,fx=x-ix,fy=y-iy,x1=(ix+1)%FW,y1=(iy+1)%FH;
+  return mix(mix(F[iy*FW+ix],F[iy*FW+x1],fx),mix(F[y1*FW+ix],F[y1*FW+x1],fx),fy)}
+// ----- wind: base (signed) x gust waves rolling with the wind x turbulence
+const S={auto:true,dir:1,base:.45,gust:.6,snow:1,sound:true};let t=0,last=0,gph=0,shiftF=0,shiftN=0,shiftG=0,burst=0,burstX=0;
+function gustAt(x,y=0){const u=(S.dir>0?x:W-x)+y*.45;return .5+.5*Math.sin(TAU*(u/460-gph)+.8)}
+function gAmp(){return .55+.45*n1(t*.23+3)}
+function windAt(x,y){const g=gustAt(x,y)*gAmp(),G=S.gust;let w=S.base*(1-G*.55+G*1.25*g);
+  if(burst>0){const d=(S.dir>0?x-burstX:burstX-x);w+=burst*smooth(-60,0,d)*(1-smooth(0,90,d))}   // a tapped gust front
+  return Math.max(0,w)*(1+.25*(n1(t*1.7+x*.02+y*.013)-.5)*S.gust)}
+// ----- background: overcast night, the city drowned in snow haze (pre-rendered once per resize)
+const IM={};const load=(k,s)=>new Promise(r=>{const i=new Image();i.onload=()=>{IM[k]=i;r()};i.onerror=r;i.src=s});
+function makeBG(){const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.imageSmoothingEnabled=false;
+  const gr=g.createLinearGradient(0,0,0,GY());gr.addColorStop(0,'#0b0f1c');gr.addColorStop(.7,'#1a2138');gr.addColorStop(1,'#2c3754');g.fillStyle=gr;g.fillRect(0,0,W,H);
+  const hz=GY()-6;if(IM.far){const s=.3,w=IM.far.width*s,h=IM.far.height*s;g.globalAlpha=.55;for(let x=-20;x<W;x+=w)g.drawImage(IM.far,x,hz-h-18,w,h);g.globalAlpha=1}
+  g.fillStyle='rgba(39,50,77,.55)';g.fillRect(0,0,W,hz);
+  if(IM.near){const s=.32,w=IM.near.width*s,h=IM.near.height*s;g.globalAlpha=.8;for(let x=-60;x<W;x+=w)g.drawImage(IM.near,x,hz-h,w,h);g.globalAlpha=1}
+  g.fillStyle='rgba(30,40,64,.62)';g.fillRect(0,0,W,hz+2);
+  BG=new Uint32Array(g.getImageData(0,0,W,H).data.buffer.slice(0))}
+// ----- the tree: a branch skeleton of damped springs
+let SEG=[],CL=[];const FLEX=[.07,.16,.26,.38,.5,.62],FREQ=[1.1,1.6,2.3,3.1,4,5];
+function makeTree(){SEG=[];CL=[];let seed=7;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const root={x:Math.round(W*.42),y:GY()+2};
+  function grow(p,rel,len,th,d){const s={p,rel,len,th,d,a:0,w:0,ax:0,ay:0,bx:0,by:0,ang:0,tw:R()*100,shake:0};SEG.push(s);const id=SEG.length-1;
+    if(d>=4||(d===3&&R()<.5))CL.push({s:id,r:4+R()*3+(5-d)*1.2,o:R()*TAU,sp:[]});
+    if(d<5){const n=d===0?2:R()<.7?2:3,spread=d===0?.42:.55+R()*.2;for(let i=0;i<n;i++){const k=n===1?0:i/(n-1)-.5;
+      const rr=k*spread*2+(R()-.5)*.35,l=len*(.68+R()*.16);grow(id,rr,l,Math.max(1,th*.64),d+1)}}
+    return id}
+  grow(-1,-.06,Math.min(70,H*.13),11,0);SEG.root=root;
+  for(const c of CL){for(let k=0;k<Math.round(c.r*c.r*1.6);k++){const a=R()*TAU,rr=Math.sqrt(R())*c.r;c.sp.push([Math.cos(a)*rr,Math.sin(a)*rr*.8,R()])}}}
+function treeStep(dt){for(let i=0;i<SEG.length;i++){const s=SEG[i];const pa=s.p<0?-Math.PI/2:SEG[s.p].ang;const abs=pa+s.rel+s.a;
+    const w=windAt(s.bx||SEG.root.x,s.by||SEG.root.y)*S.dir,tb=(n1(t*(1.5+s.d*1.3)+s.tw)-.5)*.5*Math.abs(w)*(s.d/5);   // twigs flutter
+    const target=FLEX[s.d]*w*(-Math.sin(abs))+tb*FLEX[s.d]*2,w0=TAU*FREQ[s.d],z=.22;
+    s.w+=(w0*w0*(target-s.a)-2*z*w0*s.w)*dt;s.a+=s.w*dt;s.shake=Math.max(s.shake*.9,Math.abs(s.w))}
+  fk()}
+function fk(){for(const s of SEG){const p=s.p<0?null:SEG[s.p];s.ang=(p?p.ang:-Math.PI/2)+s.rel+s.a;s.ax=p?p.bx:SEG.root.x;s.ay=p?p.by:SEG.root.y;s.bx=s.ax+Math.cos(s.ang)*s.len;s.by=s.ay+Math.sin(s.ang)*s.len}}
+function drawTree(){for(const s of SEG){const dx=Math.cos(s.ang),dy=Math.sin(s.ang),nx=-dy,ny=dx,r=s.th/2,steps=Math.ceil(s.len*2);
+    for(let k=0;k<=steps;k++){const u=k/steps,rr=Math.max(.5,r*(1-u*.35)),x=s.ax+dx*s.len*u,y=s.ay+dy*s.len*u;
+      for(let o=-rr;o<=rr;o+=.7){const sh=o/rr*(nx>0?1:-1);px(x+nx*o,y+ny*o,sh>.45?BARK[3+(s.d<2&&sh>.8?1:0)]:sh<-.35?BARK[0]:BARK[s.d<2?2:1])}}
+    // snow lying on the upper side of the thick, flatter limbs
+    if(s.d>=1&&s.d<=3&&Math.abs(dx)>.35)for(let k=2;k<s.len-2;k++){const x=s.ax+dx*k,y=s.ay+dy*k;px(x-nx*(r+.6)*Math.sign(ny||1),y-Math.abs(ny)*(r+.6)-.6,C[6],.9-(s.shake*.1))}}}
+function drawLeaves(){for(const c of CL){const s=SEG[c.s],ox=s.bx,oy=s.by,w=windAt(ox,oy)*S.dir;
+  for(const [x,y,v] of c.sp){const fl=Math.sin(t*(6+v*6)+v*20)*Math.abs(w)*1.2,X=ox+x+fl*(.5+v),Y=oy+y+Math.cos(t*7+v*13)*Math.abs(w)*.6;
+    const lit=(x/c.r)*.5-(y/c.r)*.5+(v-.5)*.6;px(X,Y,LEAF[clamp(Math.round(2+lit*2.2+bay(X|0,Y|0)),0,5)])}
+  // a cap of snow on top of each clump
+  for(let k=-c.r*.6;k<c.r*.6;k++)px(ox+k,oy-c.r*.78+Math.abs(k)*.25,C[6],.7)}}
+// ----- falling things: leaves torn off, snow shaken off branches, ground grains
+let LV=[],CLUMP=[],GR=[];
+function shed(dt){for(const c of CL){const s=SEG[c.s],w=windAt(s.bx,s.by);if(w>.45&&rnd()<(w-.45)*dt*2.2)LV.push({x:s.bx+(rnd()-.5)*c.r*2,y:s.by+(rnd()-.5)*c.r,vx:S.dir*w*40,vy:-10*rnd(),ph:rnd()*TAU,c:LEAF[2+(rnd()*4|0)],t:0,ground:0})}
+  for(const s of SEG)if(s.d>=1&&s.d<=3&&s.shake>1.4&&rnd()<dt*4)for(let k=0;k<3;k++)CLUMP.push({x:mix(s.ax,s.bx,rnd()),y:mix(s.ay,s.by,rnd())-1,vx:S.dir*windAt(s.bx,s.by)*30,vy:0,t:0});
+  if(LV.length>160)LV.splice(0,LV.length-160)}
+function moveFallers(dt){for(const l of LV){l.t+=dt;if(l.ground){l.ground+=dt;const w=windAt(l.x,l.y);if(w>.6)l.x+=S.dir*(w-.6)*60*dt;continue}
+    const w=windAt(l.x,l.y)*S.dir*230;l.vx+=(w-l.vx)*dt*1.6;l.vy+=(26-l.vy)*dt*.9;l.x+=(l.vx+Math.sin(t*5+l.ph)*12)*dt;l.y+=(l.vy+Math.cos(t*4+l.ph)*10)*dt;if(l.y>=bank(l.x)){l.y=bank(l.x);l.ground=.01}}
+  LV=LV.filter(l=>l.x>-10&&l.x<W+10&&l.ground<6);
+  for(const c of CLUMP){c.t+=dt;c.vy+=160*dt;c.vx+=(windAt(c.x,c.y)*S.dir*120-c.vx)*dt;c.x+=c.vx*dt;c.y+=c.vy*dt}CLUMP=CLUMP.filter(c=>c.y<bank(c.x)&&c.t<3)}
+// ----- snow: the blizzard's three depth layers of streaks, now live and wind-driven
+const LAYERS=[{n:.0042,sp:[95,125],len:[2,4],fall:[16,26],col:[3,4,5]},{n:.0023,sp:[150,190],len:[5,8],fall:[26,40],col:[4,5,6]},{n:.0006,sp:[240,300],len:[10,16],fall:[36,56],col:[4,6,7],near:1}];
+let SN=[];
+function makeSnow(){SN=[];LAYERS.forEach((L,li)=>{const n=Math.round(L.n*W*H*1.5);for(let i=0;i<n;i++)SN.push(flake(li,true))})}
+function flake(li,any){const L=LAYERS[li];return{li,x:rnd()*W,y:any?rnd()*GY():-10-rnd()*40,sp:mix(L.sp[0],L.sp[1],rnd()),fall:mix(L.fall[0],L.fall[1],rnd()),len:mix(L.len[0],L.len[1],rnd()),ph:rnd()*TAU,r:rnd()}}
+function snowStep(dt){const dens=[.45,.8,1][S.snow];for(const f of SN){const w=windAt(f.x,f.y)*S.dir;f.vx=w*f.sp;f.vy=f.fall*(1+.15*Math.abs(w))+Math.sin(t*2+f.ph)*6*(1-Math.min(1,Math.abs(w)));
+    f.x+=f.vx*dt;f.y+=f.vy*dt;const off=f.x<-20||f.x>W+20||f.y>bank(f.x)-1;
+    if(off){if(f.y>bank(f.x)-1&&f.x>=0&&f.x<W&&LAYERS[f.li].near&&rnd()<.3)GR.push({x:f.x,y:bank(f.x)-1,t:0,l:.6+rnd()});
+      const side=Math.abs(w)>.25&&rnd()<Math.min(.9,Math.abs(w));Object.assign(f,flake(f.li,false));if(side){f.x=S.dir>0?-10-rnd()*20:W+10+rnd()*20;f.y=rnd()*GY()}else f.x=rnd()*W}
+    f.on=f.r<dens}}
+function drawSnow(near){for(const f of SN){const L=LAYERS[f.li];if(!f.on||!!L.near!==near)continue;const w=windAt(f.x,f.y),g=gustAt(f.x,f.y);
+    const sp=Math.hypot(f.vx,f.vy),ux=f.vx/sp,uy=f.vy/sp,len=Math.max(1,f.len*(.25+Math.min(1,sp/f.sp)*.75)*(.7+.6*g*Math.min(1,w)));
+    if(!L.near&&f.r>(.62+.5*g*Math.min(1,w*1.6))*([.45,.8,1][S.snow]))continue;   // between gusts the far snow thins out
+    const lit=lamp.on?Math.max(0,1-Math.hypot(f.x-lamp.lx,f.y-lamp.ly)/70):0,[c0,c1,c2]=L.col.map(i=>C[Math.min(7,i+(lit>.3?1:0))]);
+    line(f.x-ux*len,f.y-uy*len,f.x-ux*len*.45,f.y-uy*len*.45,c0,.55);line(f.x-ux*len*.45,f.y-uy*len*.45,f.x-ux,f.y-uy,c1);px(f.x,f.y,g>.6&&L.near?C[7]:c2);
+    if(lit>0)add(f.x,f.y,lit*60,lit*45,lit*20)}}
+// ----- blown sheets (far = whiteout haze, near = translucent bands low down) and spindrift along the drift
+const GX=new Float32Array(2048),WV=new Float32Array(2048);
+function sheets(near){const sh=near?shiftN:shiftF,sy=near?4.5:3.2,th=near?.58:.54,c=near?C[6]:C[5],haze=near?0:C[2],wstr=Math.min(1,S.base*1.5+burst);
+  for(let i=0;i<W;i++){GX[i]=gustAt(i)*gAmp();WV[i]=5*Math.sin(i*.021-TAU*t/8+(near?2:0))}
+  const y0=near?Math.floor(GY()*.45):0;
+  for(let y=y0;y<H;y+=4){const fade=near?smooth(GY()*.45,GY()*.75,y):1;
+    for(let i=0;i<W;i++){const g=GX[i],n=samp(i*.16-sh*S.dir,(y+WV[i])*sy/4+40),d=(n-th)*2.2*(.35+g)*fade*wstr;let a,col;
+      if(near){if(d<=.02)continue;col=c;a=Math.min(.5,d)}else{col=d>.08?c:haze;a=(.08+.22*wstr)+.12*g*wstr+Math.min(.42,Math.max(0,d))}
+      for(let k=0;k<4&&y+k<H;k++)if(y+k<bank(i)+(near?0:4))px(i,y+k,col,a)}}}
+function ground(){for(let x=0;x<W;x++){const top=bank(x);for(let y=Math.floor(top);y<H;y++){const d=y-top;px(x,y,d<1?C[7]:d<2?C[6]:d<5?C[5]:d<14?C[4]:C[3])}}
+  // spindrift: a low fast streaky haze hugging the drift
+  const wstr=Math.min(1,S.base*1.4+burst);if(wstr>.15)for(let x=0;x<W;x++){const top=bank(x);for(let y=Math.floor(top-14);y<top;y++){const n=samp(x*.5-shiftG*S.dir,y*3+9),s=(n-.5)*3*smooth(top-14,top-1,y)*(.4+gustAt(x))*wstr;if(s>.02)px(x,y,C[6],Math.min(.55,s))}}
+  for(const g of GR){g.t+=1/60;g.x+=S.dir*windAt(g.x,g.y)*90/60;const y=bank(g.x)-1-Math.abs(Math.sin(g.t*14+g.l*9))*4*Math.min(1,S.base*1.5);px(g.x,y,C[7]);px(g.x-S.dir,y,C[5])}
+  GR=GR.filter(g=>g.t<g.l&&g.x>-5&&g.x<W+5);if(GR.length>120)GR.splice(0,GR.length-120);
+  if(rnd()<S.base*1.5)GR.push({x:S.dir>0?rnd()*W*.3:W-rnd()*W*.3,y:0,t:0,l:.5+rnd()*.8})}
+// ----- the street lamp: a deco post with a lantern swinging on its arm
+const lamp={x:0,base:0,ang:0,w:0,lx:0,ly:0,on:true};
+function lampStep(dt){lamp.x=Math.round(W*.8);lamp.base=bank(lamp.x);const L=9,w=windAt(lamp.x,lamp.base-120)*S.dir;
+  lamp.w+=(-(9.8*30/L)*Math.sin(lamp.ang)+w*7*Math.cos(lamp.ang)-1.2*lamp.w+(n1(t*3)-.5)*w*8)*dt;lamp.ang+=lamp.w*dt;lamp.ang=clamp(lamp.ang,-1.1,1.1)}
+function drawLamp(){const x=lamp.x,top=lamp.base-118;for(let y=top;y<lamp.base;y++){px(x,y,POST);px(x+1,y,y%9===0?GOLD:C[1])}
+  for(let k=-3;k<=4;k++)px(x+k,lamp.base-1,POST),px(x+k,lamp.base-2,k===-3||k===4?GOLD:POST);
+  line(x,top,x-20,top,POST);line(x-2,top+1,x-12,top+1,GOLD);px(x-20,top+1,GOLD);px(x+1,top-1,GOLD);px(x,top-2,GOLD);
+  const hx=x-19,hy=top+1,L=9,lx=hx+Math.sin(lamp.ang)*L,ly=hy+Math.cos(lamp.ang)*L;line(hx,hy,lx,ly,C[3]);
+  for(let j=0;j<9;j++)for(let i=-3;i<=3;i++){const edge=Math.abs(i)===3||j===0||j===8;px(lx+i+Math.sin(lamp.ang)*j*.6,ly+j,edge?(j===0||j===8?GOLD:POST):(i===0&&j===4?C[7]:WARM))}
+  lamp.lx=lx;lamp.ly=ly+4;
+  // the glow, quantized and dithered so it stays pixel art
+  const fl=.85+.15*n1(t*9);for(let y=-40;y<=40;y++)for(let i=-40;i<=40;i++){const d=Math.hypot(i,y*1.1)/40;if(d>=1)continue;const X=(lamp.lx+i)|0,Y=(lamp.ly+y)|0,v=Math.floor(((1-d)*(1-d)*fl*3)+bay(X,Y)+.5)/3;if(v>0)add(X,Y,v*70,v*50,v*24)}}
+// ----- sound: wind noise that howls with the gusts, creaks when the tree bends hard
+let AC=null,AU={};
+function audioInit(){if(AC){if(AC.state==='suspended')AC.resume();return}try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(_){return}
+  const m=AC.createGain();m.gain.value=S.sound?1:0;m.connect(AC.destination);AU.m=m;const nb=AC.createBuffer(2,AC.sampleRate*4,AC.sampleRate);
+  for(let c=0;c<2;c++){const d=nb.getChannelData(c);let l=0;for(let i=0;i<d.length;i++){const w=rnd()*2-1;l=l*.97+w*.03;d[i]=w*.6+l*2}}
+  const src=(type,f,q,g)=>{const s=AC.createBufferSource();s.buffer=nb;s.loop=true;const b=AC.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;const gg=AC.createGain();gg.gain.value=g;s.connect(b);b.connect(gg);gg.connect(m);s.start(0,rnd()*3);return[b,gg]};
+  AU.low=src('lowpass',300,.8,0);AU.howl=src('bandpass',500,6,0);AU.hiss=src('highpass',3000,.5,0)}
+function audioTick(){if(!AC)return;const w=windAt(SEG.root?SEG.root.x:W/2,GY()-80),tt=AC.currentTime;AU.m.gain.setTargetAtTime(S.sound?1:0,tt,.1);
+  AU.low[1].gain.setTargetAtTime(.05+.35*w,tt,.15);AU.low[0].frequency.setTargetAtTime(200+400*w,tt,.2);
+  AU.howl[1].gain.setTargetAtTime(Math.max(0,w-.3)*.5,tt,.2);AU.howl[0].frequency.setTargetAtTime(320+520*w,tt,.3);AU.hiss[1].gain.setTargetAtTime(.02+.07*w*[.5,.8,1][S.snow],tt,.2)}
+function creak(){if(!AC||!S.sound)return;const tt=AC.currentTime,o=AC.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(70+rnd()*40,tt);o.frequency.linearRampToValueAtTime(50+rnd()*30,tt+.5);
+  const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=380;f.Q.value=4;const g=AC.createGain();g.gain.setValueAtTime(0,tt);g.gain.linearRampToValueAtTime(.12,tt+.08);g.gain.exponentialRampToValueAtTime(.001,tt+.6);o.connect(f);f.connect(g);g.connect(AU.m);o.start(tt);o.stop(tt+.65)}
+// ----- frame
+let acc=0,lastDraw=0,creakT=0;const sW=document.getElementById('sW'),sG=document.getElementById('sG'),vW=document.getElementById('vW'),vG=document.getElementById('vG');
+function frame(now){requestAnimationFrame(frame);if(now-lastDraw<1000/60-4)return;lastDraw=now;const dt=Math.min(.05,(now-last)/1000||0);last=now;t+=dt;if(!BG)return;
+  if(S.auto){const target=clamp(.05+1.05*n1(t*.045+11)**1.4,0,1);S.base+=(target-S.base)*Math.min(1,dt*.6);if(n1(t*.013+40)>.86&&!S._flip){S.dir*=-1;S._flip=1;syncBtns()}if(n1(t*.013+40)<.7)S._flip=0;sW.value=Math.round(S.base*100)}
+  burst=Math.max(0,burst-dt*.45);burstX+=S.dir*230*dt;
+  gph+=dt*(.12+.55*S.base);shiftF+=dt*48*(.2+S.base*1.4);shiftN+=dt*72*(.2+S.base*1.4);shiftG+=dt*90*(.2+S.base*1.4);
+  acc+=dt;let n=0;while(acc>=1/120&&n<8){treeStep(1/120);lampStep(1/120);acc-=1/120;n++}
+  shed(dt);moveFallers(dt);snowStep(dt);
+  const tw=SEG[0]?Math.abs(SEG[0].a)+Math.abs(SEG[1].a):0;creakT-=dt;if(tw>.12&&creakT<=0&&rnd()<dt*3){creak();creakT=1.2}
+  B.set(BG);sheets(false);drawSnow(false);drawLamp();drawTree();drawLeaves();
+  for(const c of CLUMP)px(c.x,c.y,C[7]);ground();for(const l of LV){const up=Math.sin(t*9+l.ph)>0;px(l.x,l.y,l.c);px(l.x+(up?1:0),l.y+(up?0:1),LEAF[1])}
+  drawSnow(true);sheets(true);cx.putImageData(IMD,0,0);audioTick();
+  const kmh=Math.round(windAt(W*.42,GY()-80)*95);vW.textContent=kmh+' km/h';vG.textContent=Math.round(S.gust*100)+'%'}
+// ----- input
+cv.addEventListener('pointerdown',e=>{audioInit();burst=Math.min(1.2,burst+.8);burstX=S.dir>0?-40:W+40});
+sW.oninput=()=>{audioInit();S.auto=false;S.base=sW.value/100;syncBtns()};sG.oninput=()=>{S.gust=sG.value/100};
+const ui=document.getElementById('ui'),BT={};function btn(k,label,fn){const b=document.createElement('button');b.className='bt';b.textContent=label;b.onclick=()=>{audioInit();fn();syncBtns()};BT[k]=b;ui.appendChild(b)}
+btn('auto','Auto',()=>S.auto=!S.auto);
+for(const [k,nm,v,g] of [['calm','Calm',.04,.2],['breeze','Breeze',.25,.4],['gale','Gale',.6,.7],['storm','Storm',.95,.9]])btn(k,nm,()=>{S.auto=false;S.base=v;S.gust=g;sW.value=v*100;sG.value=g*100});
+btn('dir','',()=>S.dir*=-1);btn('snow','',()=>S.snow=(S.snow+1)%3);btn('sound','Sound',()=>S.sound=!S.sound);
+{const a=document.createElement('a');a.className='bt';a.href='../../';a.textContent='Back to game';ui.appendChild(a)}
+function syncBtns(){BT.auto.setAttribute('aria-pressed',S.auto);BT.sound.setAttribute('aria-pressed',S.sound);BT.dir.textContent=S.dir>0?'Wind →':'← Wind';BT.snow.textContent='Snow: '+['Light','Heavy','Blizzard'][S.snow]}
+syncBtns();sG.value=S.gust*100;
+Promise.all([load('far','../../sky/far.png'),load('near','../../sky/near.png')]).then(()=>{addEventListener('resize',resize);resize();fk();requestAnimationFrame(frame)});
+window.__wind={S,get SEG(){return SEG}};
+})();
+</script>
+</body></html>
