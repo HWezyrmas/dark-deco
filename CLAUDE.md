@@ -80,4 +80,5 @@ Full documentation (gameplay, every system, ability catalog, pipelines, decision
 - **Story and dialogue are placeholders** (intro, prologue, lines, Foreman, portraits, story stills): a test only, to be fully reworked with Hamza. Don't treat them as canon or expand them.
 - Base mode and environment art: `docs/art/BASE_ASSETS.md` (ChatGPT prompts 0-46) and `docs/art/CHATGPT_BRIEF.md` (the same list as a self-running brief he uploads to ChatGPT). Hamza sends files named by number; they go in `art/base/`. Tell him which are missing when base or environment work comes up.
 - **Zombie pivot** (27 Nov 2026): Raid mode (the current run) + Base mode (prototype in `proto/base/index.html`, standalone, uses repo assets via `../../`). See `docs/ROADMAP.md`.
+- **Audio** (2 Dec 2026): `docs/audio/SFX_PROMPTS.md` has a prompt for every sound and music track (jazz noir fusion), with file names and how to import them. Hamza generates them; tell him which files are still missing when audio work comes up.
 - Real two-phone testing over mobile data and Phase 1 playtests can still run on this web build. Trailers (28 Nov) live outside the repo; Hamza has the files.
