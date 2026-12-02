@@ -42,3 +42,7 @@ Note: in Mureka's tags "Last Call on the Roof" read as electro/dance rather than
 ## Licensing
 
 Generated in Mureka by Hamza. **Before any commercial release, check Mureka's terms for commercial use on his plan** (tell Hamza when the store work starts). The sound effects have their own note in `audio/sfx/README.md` (ElevenLabs free plan: non-commercial).
+
+## Story level tracks (prompts written 2 Dec 2026, not generated yet)
+
+From the level briefs in Hamza's `CREATIVE_BRIEFS.md` (Lumen: What the Dark Remembers). Each level gets its own track, plus a few story cues, all built on the title theme's muted-trumpet melody so the game has one recognisable tune. The prompts were given to Hamza in chat; when he sends the files, convert them as above and name them `level1_docks`, `level1_quay_lamp`, `level2_market`, `level2_foreman_bell`, `level3_quarter`, `level4_foundry`, `level5_archive`, `level6_boss_p1`, `level6_boss_p2`, `level6_boss_p3`, `level6_resolution`, `tree_hub`, `soul_freed`, `recognition`. Until a level's own track exists, play `run_loop` there.
