@@ -2,6 +2,8 @@
 
 Written 2 Dec 2026 for Hamza to generate every sound in the game with a text-to-sound tool (ElevenLabs Sound Effects works best; set the duration it asks for to the one given). Music prompts are at the end.
 
+**Status (2 Dec 2026): every sound below has been generated** and is in `audio/sfx/<group>/<file_name>.mp3` (two takes `_a`/`_b` for frequent sounds), loudness-normalised; see `audio/sfx/README.md`. ElevenLabs free plan: non-commercial use and attribution required, so regenerate them on a paid plan before any commercial release.
+
 **Sound identity.** Realistic, punchy combat sounds with a 1930s noir jazz layer on top: anything musical (UI, level-ups, stingers, chimes, alerts) is played on jazz instruments (muted trumpet, trombone, upright bass, brushed snare, vibraphone, piano, clarinet, big band brass), and the world is a drowned art deco city at night in the rain. Keep magic warm and lantern-like for the Lamplighter, heavy iron and bells for the Warden, wet and rotten for the dead.
 
 **For Claude Code (Godot port).** Each line is `file_name: prompt (length)`. Hamza sends the files named exactly like this (`.mp3` or `.wav`); convert to `.ogg`, mono for effects / stereo for loops and music, normalise effects to about -16 LUFS short-term and loops to -20. Put them in `assets/audio/sfx/<group>/` and `assets/audio/music/`. Names ending in `_loop` must loop seamlessly (trim to zero crossings, short crossfade). Play 2-3 variants per frequent sound (hits, steps, groans) with +-8% random pitch. Until a file exists, keep the web build's synthesized `SFX` sound for that event (table in `game.js`, `const SFX`). **Tell Hamza which files are still missing whenever audio work comes up.**
