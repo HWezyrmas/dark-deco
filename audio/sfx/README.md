@@ -1,6 +1,8 @@
-# Dark Deco sound effects (generated 2 Dec 2026)
+# Dark Deco sound effects
 
 Generated with ElevenLabs Sound Effects v3 (free plan: non-commercial use, attribution required; regenerate on a paid plan before any commercial release) from `docs/audio/SFX_PROMPTS.md`, prompt influence 0.5, then loudness-normalised (effects -16 LUFS, `_loop` files -20 LUFS, true peak -1.5 dB), MP3 44.1 kHz 192 kbps. `_a`/`_b` = two takes of frequent sounds (play them alternately with small random pitch). Files ending `_loop` were generated as seamless loops.
+
+**Not generated yet (27, the free credits ran out on 2 Dec 2026; they reset 2 Jan 2027):** `revive_progress_loop`, `last_minute_warning`, `memory_spent`, `runner_steps_loop`, `bloater_swell`, `bloater_burst`, `zombie_dog_growl`, `zombie_dog_bark`, `tophat_zombie_cackle`, `riot_zombie_shield`, `rotking_roar`, `rotking_slam`, `rotking_death`, `fall_in_water`, `climb_out_water`, `gate_open`, `gate_close`, `floodlight_on`, `spikes_hit`, `infirmary_heal`, `radio_mast_loop`, `generator_damaged_alarm`, `connection_lost`, `reconnecting_loop`, `join_failed`, `skills_open`, `card_hover`
 
 | file | length asked | prompt |
 |---|---|---|
@@ -37,6 +39,7 @@ Generated with ElevenLabs Sound Effects v3 (free plan: non-commercial use, attri
 | `enemies/gunman_burst_b.mp3` | 0.8s | 1920s tommy gun short burst, slightly muffled by rain |
 | `enemies/gunman_reload.mp3` | 0.6s | tommy gun drum magazine clicked in |
 | `enemies/horde_ambience_loop.mp3` | 15s | many distant zombies groaning and shuffling in the rain |
+| `enemies/runner_screech_a.mp3` | 0.8s | fast zombie screeching as it sprints, raspy |
 | `enemies/shadow_attack_a.mp3` | 0.6s | zombie lunging with a snarl and a wet claw swipe |
 | `enemies/shadow_attack_b.mp3` | 0.6s | zombie lunging with a snarl and a wet claw swipe |
 | `enemies/shadow_death_a.mp3` | 0.8s | zombie collapsing into a wet splatter with a dying gurgle |
@@ -76,6 +79,7 @@ Generated with ElevenLabs Sound Effects v3 (free plan: non-commercial use, attri
 | `environment/transition_crt.mp3` | 1s | old television switching off with a high whine and thump |
 | `environment/transition_dissolve.mp3` | 1.2s | glassy granular shimmer dissolving |
 | `environment/tree_creak.mp3` | 1.5s | old tree trunk creaking under strong wind |
+| `environment/wade_step_b.mp3` | 0.4s | boot stepping through ankle-deep water, splash |
 | `environment/water_geyser.mp3` | 2s | burst of water shooting up then raining down |
 | `environment/water_lapping_loop.mp3` | 15s | water lapping against stone walls of a flooded building |
 | `environment/water_splash.mp3` | 0.8s | object splashing into deep water |
@@ -92,6 +96,17 @@ Generated with ElevenLabs Sound Effects v3 (free plan: non-commercial use, attri
 | `events/pause.mp3` | 0.6s | record scratch slowing to a stop |
 | `events/unpause.mp3` | 0.6s | record spinning back up to speed |
 | `events/wave_incoming.mp3` | 2s | low drum roll building with a tense muted trumpet note |
+| `feedback/ability_ready_a.mp3` | 0.4s | single bright vibraphone ping with a soft rimshot |
+| `feedback/ability_ready_b.mp3` | 0.4s | single bright vibraphone ping with a soft rimshot |
+| `feedback/blood_boil_max.mp3` | 1.2s | racing heartbeat into a deep boom and a low brass hit |
+| `feedback/blood_boil_stack_a.mp3` | 0.4s | thick heartbeat thump with a wet pulse |
+| `feedback/blood_boil_stack_b.mp3` | 0.4s | thick heartbeat thump with a wet pulse |
+| `feedback/enemy_ignite_a.mp3` | 0.5s | small burst of flame catching on cloth |
+| `feedback/enemy_ignite_b.mp3` | 0.5s | small burst of flame catching on cloth |
+| `feedback/enemy_slowed.mp3` | 0.6s | thick muffled whoosh slowing down, low pitch drop |
+| `feedback/enemy_stunned.mp3` | 0.6s | dizzy cartoon-free metallic ring, short wobble |
+| `feedback/execute_mark.mp3` | 0.6s | short eerie bell ding with a whisper |
+| `feedback/rage_full.mp3` | 0.8s | angry growl into a distorted trumpet stab, short |
 | `heroes/ability_evolve.mp3` | 2.5s | big band brass swell into a gong hit, sparkle of vibraphone on top |
 | `heroes/crit_hit_a.mp3` | 0.3s | sharp metallic ping with a short cymbal splash |
 | `heroes/crit_hit_b.mp3` | 0.3s | sharp metallic ping with a short cymbal splash |
@@ -147,6 +162,20 @@ Generated with ElevenLabs Sound Effects v3 (free plan: non-commercial use, attri
 | `lamplighter/star_fall.mp3` | 1.5s | stars whistling down and landing with soft bright impacts |
 | `lamplighter/starwell.mp3` | 2s | deep magical well of light humming upward, rising celesta |
 | `lamplighter/sun_kite.mp3` | 1.5s | kite string humming in the wind, warm rising tone |
+| `team/combo_blood_phoenix.mp3` | 2.5s | firebird screech with a heartbeat and a roaring blaze rising |
+| `team/combo_bond_of_light.mp3` | 2s | two rising vibraphone arpeggios meeting in one bright chord, warm and tender |
+| `team/combo_doom_clock.mp3` | 3s | giant clock ticking slowly, then a deep bell tolling midnight with a brass blast |
+| `team/combo_ember_storm.mp3` | 2.5s | swirling storm of embers, roaring wind and crackling fire |
+| `team/combo_hellfire.mp3` | 2.5s | ground splitting open, fire erupting with a deep demonic roar |
+| `team/combo_kindred_flames.mp3` | 2s | two fires roaring together into one big blaze with a warm brass swell |
+| `team/combo_lantern_ward.mp3` | 1.5s | glass lantern shield humming up around two people, warm chime and soft whoosh |
+| `team/combo_lightning_rod.mp3` | 2s | axe raised to the sky, lightning bolt striking it, huge electric crack and thunder |
+| `team/combo_lit_steel.mp3` | 1.5s | axe blade igniting with a whoosh of lantern fire and a ringing metal shing |
+| `team/combo_prismatic_axe.mp3` | 1.5s | spinning axe ringing through glass, crystal prism shimmer and metal whoosh |
+| `team/combo_ready.mp3` | 1.2s | short swinging brass call and cymbal swell, two instruments in harmony |
+| `team/combo_sanctuary.mp3` | 2.5s | dome of light sealing shut with a deep organ chord and choir |
+| `team/combo_verdict_of_light.mp3` | 2.5s | huge axe slam and a blinding burst of light, gong and choir hit |
+| `team/combo_witness.mp3` | 2.5s | deep cathedral bell and a held choir chord, solemn and bright |
 | `ui/countdown_go.mp3` | 1s | big band brass hit with a cymbal crash |
 | `ui/countdown_tick.mp3` | 0.2s | wooden metronome tick doubled with a brushed snare |
 | `ui/host_waiting_loop.mp3` | 6s | old telephone line hum with faint switchboard clicks |

@@ -2,7 +2,7 @@
 
 Written 2 Dec 2026 for Hamza to generate every sound in the game with a text-to-sound tool (ElevenLabs Sound Effects works best; set the duration it asks for to the one given). Music prompts are at the end.
 
-**Status (2 Dec 2026): every sound below has been generated** and is in `audio/sfx/<group>/<file_name>.mp3` (two takes `_a`/`_b` for frequent sounds), loudness-normalised; see `audio/sfx/README.md`. ElevenLabs free plan: non-commercial use and attribution required, so regenerate them on a paid plan before any commercial release.
+**Status (2 Dec 2026): sections 1-11 and most of 12-13 are generated; the rest are listed at the top of `audio/sfx/README.md`** (free credits ran out) and is in `audio/sfx/<group>/<file_name>.mp3` (two takes `_a`/`_b` for frequent sounds), loudness-normalised; see `audio/sfx/README.md`. ElevenLabs free plan: non-commercial use and attribution required, so regenerate them on a paid plan before any commercial release.
 
 **Sound identity.** Realistic, punchy combat sounds with a 1930s noir jazz layer on top: anything musical (UI, level-ups, stingers, chimes, alerts) is played on jazz instruments (muted trumpet, trombone, upright bass, brushed snare, vibraphone, piano, clarinet, big band brass), and the world is a drowned art deco city at night in the rain. Keep magic warm and lantern-like for the Lamplighter, heavy iron and bells for the Warden, wet and rotten for the dead.
 
@@ -248,7 +248,83 @@ raid_alarm: old air raid siren winding up over the city (4s)
 camp_ambience_loop: quiet rooftop camp at night: brazier crackle, distant rain, faint gramophone jazz (20s)
 ```
 
-## 12. Music (Suno or Udio; style in the style field, description below it, instrumental)
+## 12. Team combos (duo abilities, the biggest co-op moments)
+
+```
+combo_lit_steel: axe blade igniting with a whoosh of lantern fire and a ringing metal shing (1.5s)
+combo_kindred_flames: two fires roaring together into one big blaze with a warm brass swell (2s)
+combo_witness: deep cathedral bell and a held choir chord, solemn and bright (2.5s)
+combo_lantern_ward: glass lantern shield humming up around two people, warm chime and soft whoosh (1.5s)
+combo_bond_of_light: two rising vibraphone arpeggios meeting in one bright chord, warm and tender (2s)
+combo_ember_storm: swirling storm of embers, roaring wind and crackling fire (2.5s)
+combo_lightning_rod: axe raised to the sky, lightning bolt striking it, huge electric crack and thunder (2s)
+combo_prismatic_axe: spinning axe ringing through glass, crystal prism shimmer and metal whoosh (1.5s)
+combo_sanctuary: dome of light sealing shut with a deep organ chord and choir (2.5s)
+combo_blood_phoenix: firebird screech with a heartbeat and a roaring blaze rising (2.5s)
+combo_hellfire: ground splitting open, fire erupting with a deep demonic roar (2.5s)
+combo_verdict_of_light: huge axe slam and a blinding burst of light, gong and choir hit (2.5s)
+combo_doom_clock: giant clock ticking slowly, then a deep bell tolling midnight with a brass blast (3s)
+combo_ready: short swinging brass call and cymbal swell, two instruments in harmony (1.2s)
+```
+
+## 13. Meters, status and feedback
+
+```
+rage_full: angry growl into a distorted trumpet stab, short (0.8s)
+blood_boil_stack: thick heartbeat thump with a wet pulse (0.4s)
+blood_boil_max: racing heartbeat into a deep boom and a low brass hit (1.2s)
+ability_ready: single bright vibraphone ping with a soft rimshot (0.4s)
+enemy_stunned: dizzy cartoon-free metallic ring, short wobble (0.6s)
+enemy_slowed: thick muffled whoosh slowing down, low pitch drop (0.6s)
+enemy_ignite: small burst of flame catching on cloth (0.5s)
+execute_mark: short eerie bell ding with a whisper (0.6s)
+revive_progress_loop: warm rising hum with gentle heartbeat and soft chimes (3s)
+last_minute_warning: clock tower chime and a tense muted trumpet note (2s)
+memory_spent: glass locket closing with a soft sigh and a fading music box note (1.5s)
+```
+
+## 14. More of the dead
+
+```
+runner_screech: fast zombie screeching as it sprints, raspy (0.8s)
+runner_steps_loop: fast wet footsteps of a sprinting zombie on a rooftop (2s)
+bloater_swell: bloated zombie body swelling and gurgling, stretching skin (1.2s)
+bloater_burst: bloated body bursting in a wet gassy splatter (1s)
+zombie_dog_growl: undead dog growling, wet and rasping (1s)
+zombie_dog_bark: undead dog barking twice, hoarse (0.8s)
+tophat_zombie_cackle: undead gentleman wheezing a dry cackle (1.2s)
+riot_zombie_shield: riot shield banging, zombie groan behind it (0.8s)
+rotking_roar: enormous rotting monster roaring, wet and echoing (2.5s)
+rotking_slam: colossal rotten fists slamming concrete, debris (1.5s)
+rotking_death: giant rotting body collapsing, long gurgling groan (3.5s)
+```
+
+## 15. Water
+
+```
+wade_step: boot stepping through ankle-deep water, splash (0.4s)
+fall_in_water: person falling into deep water, big splash and bubbles (1.5s)
+climb_out_water: person climbing out of water onto stone, dripping (1.2s)
+```
+
+## 16. Base mode extras and connection
+
+```
+gate_open: heavy steel gate grinding open on rusty rails (1.5s)
+gate_close: heavy steel gate slamming shut with a metal clang (1.2s)
+floodlight_on: large floodlight switching on with a heavy clunk and electric hum (1s)
+spikes_hit: zombie impaled on wooden spikes, wet crunch (0.6s)
+infirmary_heal: soft medical chime and a calm exhale (1s)
+radio_mast_loop: old radio static crackling with faint distant voices (6s)
+generator_damaged_alarm: generator coughing with a ringing alarm bell (2s)
+connection_lost: old telephone line going dead, dial tone hum then click (1.5s)
+reconnecting_loop: telephone switchboard clicks and soft static (3s)
+join_failed: busy signal tone, three beeps (1.2s)
+skills_open: leather book opening and pages fanning (0.6s)
+card_hover: soft paper slide with a tiny chime (0.25s)
+```
+
+## 17. Music (Suno or Udio; style in the style field, description below it, instrumental)
 
 ```
 title_theme
