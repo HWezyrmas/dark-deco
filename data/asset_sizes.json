@@ -1,0 +1,992 @@
+{
+ "version": 1,
+ "updated": "2026-12-13",
+ "scale": {
+  "px_per_m": 22,
+  "reference": "warden = 1.85 m = 41 game px (as drawn in the web game)",
+  "view": "ZOOMV 345 game px across the short side = about 15.7 m"
+ },
+ "fields": {
+  "h_m / w_m": "real height or width in metres, whichever is named by fit",
+  "fit": "h or w: which side of the trimmed image is scaled to the real size",
+  "anchor": "feet / base (bottom centre) or center",
+  "foot_m": "ground footprint [w, d] in metres, used for collision and placement",
+  "layer": "ground (under actors) / prop / actor / tall (can cover actors, fade when behind) / fx",
+  "frame": "square frame size for strips; the first frame (or show_frame) is measured",
+  "min_px": "never drawn smaller than this many game px",
+  "variant_of": "swaps in place: must use the same size as its original",
+  "status": "where it is used today",
+  "src": "where the size came from"
+ },
+ "how_to_scale": "game px = round(size_m * px_per_m); trim transparent edges, scale the trimmed image so its fit side equals that, keep aspect, nearest or box filter. Kits: scale = px_per_m / src_px_per_m.",
+ "assets": [
+  {
+   "id": "warden",
+   "file": "sprites/warden/walk/south.png",
+   "group": "heroes",
+   "h_m": 1.85,
+   "fit": "h",
+   "anchor": "feet",
+   "foot_m": [
+    0.6,
+    0.4
+   ],
+   "layer": "actor",
+   "frame": 84,
+   "src": "web game: 59 px visible x .7 = 41 px",
+   "status": "in game"
+  },
+  {
+   "id": "lamplighter",
+   "file": "sprites/lamp/walk/south.png",
+   "group": "heroes",
+   "h_m": 1.55,
+   "fit": "h",
+   "anchor": "feet",
+   "foot_m": [
+    0.55,
+    0.4
+   ],
+   "layer": "actor",
+   "frame": 84,
+   "src": "web game: 60 px visible x .56 = 34 px",
+   "status": "in game",
+   "note": "smaller than the Warden in the web build; confirm intended"
+  },
+  {
+   "id": "raid-shadow",
+   "file": "enemies/shadow.png",
+   "group": "raid enemies",
+   "h_m": 1.2,
+   "fit": "h",
+   "anchor": "feet",
+   "foot_m": [
+    0.6,
+    0.4
+   ],
+   "layer": "actor",
+   "src": "web game EH: 26 px",
+   "status": "in game"
+  },
+  {
+   "id": "raid-gunman",
+   "file": "enemies/gunman.png",
+   "group": "raid enemies",
+   "h_m": 1.55,
+   "fit": "h",
+   "anchor": "feet",
+   "foot_m": [
+    0.6,
+    0.4
+   ],
+   "layer": "actor",
+   "src": "web game EH: 34 px",
+   "status": "in game"
+  },
+  {
+   "id": "raid-bomber",
+   "file": "enemies/bomber.png",
+   "group": "raid enemies",
+   "h_m": 1.25,
+   "fit": "h",
+   "anchor": "feet",
+   "foot_m": [
+    0.7,
+    0.5
+   ],
+   "layer": "actor",
+   "src": "web game EH: 28 px",
+   "status": "in game"
+  },
+  {
+   "id": "raid-brute",
+   "file": "enemies/brute.png",
+   "group": "raid enemies",
+   "h_m": 1.75,
+   "fit": "h",
+   "anchor": "feet",
+   "foot_m": [
+    1.0,
+    0.6
+   ],
+   "layer": "actor",
+   "src": "web game EH: 39 px",
+   "status": "in game"
+  },
+  {
+   "id": "raid-elite",
+   "file": "enemies/elite.png",
+   "group": "raid enemies",
+   "h_m": 2.25,
+   "fit": "h",
+   "anchor": "feet",
+   "foot_m": [
+    1.0,
+    0.7
+   ],
+   "layer": "actor",
+   "src": "web game EH: 50 px",
+   "status": "in game"
+  },
+  {
+   "id": "raid-boss",
+   "file": "enemies/boss.png",
+   "group": "raid enemies",
+   "h_m": 3.3,
+   "fit": "h",
+   "anchor": "feet",
+   "foot_m": [
+    1.8,
+    1.2
+   ],
+   "layer": "actor",
+   "src": "web game EH: 73 px",
+   "status": "in game"
+  },
+  {
+   "id": "zombie-walker",
+   "file": "art/base/19-zombie-walker.png",
+   "group": "zombies",
+   "h_m": 1.8,
+   "fit": "h",
+   "anchor": "feet",
+   "foot_m": [
+    0.6,
+    0.4
+   ],
+   "layer": "actor",
+   "status": "base proto"
+  },
+  {
+   "id": "zombie-runner",
+   "file": "art/base/20-zombie-runner.png",
+   "group": "zombies",
+   "h_m": 1.7,
+   "fit": "h",
+   "anchor": "feet",
+   "foot_m": [
+    0.6,
+    0.4
+   ],
+   "layer": "actor",
+   "status": "base proto",
+   "note": "mid-stride, so the image is shorter than standing height"
+  },
+  {
+   "id": "zombie-tophat",
+   "file": "art/base/x-zombie-tophat.png",
+   "group": "zombies",
+   "h_m": 1.95,
+   "fit": "h",
+   "anchor": "feet",
+   "foot_m": [
+    0.6,
+    0.4
+   ],
+   "layer": "actor",
+   "status": "unused",
+   "note": "hat and cane included"
+  },
+  {
+   "id": "zombie-dog",
+   "file": "art/base/x-zombie-dog.png",
+   "group": "zombies",
+   "w_m": 1.5,
+   "fit": "w",
+   "anchor": "feet",
+   "foot_m": [
+    1.3,
+    0.5
+   ],
+   "layer": "actor",
+   "status": "unused (Hound)",
+   "note": "nose to tail"
+  },
+  {
+   "id": "zombie-brute",
+   "file": "art/base/21-zombie-brute.png",
+   "group": "zombies",
+   "h_m": 2.5,
+   "fit": "h",
+   "anchor": "feet",
+   "foot_m": [
+    1.0,
+    0.6
+   ],
+   "layer": "actor",
+   "status": "base proto"
+  },
+  {
+   "id": "zombie-bloater",
+   "file": "art/base/22-zombie-bloater.png",
+   "group": "zombies",
+   "h_m": 2.3,
+   "fit": "h",
+   "anchor": "feet",
+   "foot_m": [
+    1.4,
+    0.9
+   ],
+   "layer": "actor",
+   "status": "base proto"
+  },
+  {
+   "id": "rot-king",
+   "file": "art/base/24-zombie-rotking.png",
+   "group": "zombies",
+   "h_m": 3.7,
+   "fit": "h",
+   "anchor": "feet",
+   "foot_m": [
+    1.6,
+    1.0
+   ],
+   "layer": "actor",
+   "status": "base proto",
+   "note": "brief: twice the others; staff included"
+  },
+  {
+   "id": "generator",
+   "file": "art/base/01-generator.png",
+   "group": "base builds",
+   "w_m": 2.2,
+   "fit": "w",
+   "anchor": "base",
+   "foot_m": [
+    2.2,
+    1.4
+   ],
+   "layer": "prop",
+   "status": "base proto (core)",
+   "note": "a machine, not a shack"
+  },
+  {
+   "id": "generator-wrecked",
+   "file": "art/base/03-generator-wrecked.png",
+   "group": "base builds",
+   "w_m": 2.2,
+   "fit": "w",
+   "anchor": "base",
+   "foot_m": [
+    2.2,
+    1.4
+   ],
+   "layer": "prop",
+   "variant_of": "generator"
+  },
+  {
+   "id": "barricade",
+   "file": "art/base/04-barricade-intact.png",
+   "group": "base builds",
+   "w_m": 2.6,
+   "fit": "w",
+   "anchor": "base",
+   "foot_m": [
+    2.6,
+    0.6
+   ],
+   "layer": "prop",
+   "status": "unused (isometric)",
+   "note": "waist high, about 1.1 m"
+  },
+  {
+   "id": "barricade-damaged",
+   "file": "art/base/05-barricade-damaged.png",
+   "group": "base builds",
+   "w_m": 2.6,
+   "fit": "w",
+   "anchor": "base",
+   "foot_m": [
+    2.6,
+    0.6
+   ],
+   "layer": "prop",
+   "variant_of": "barricade"
+  },
+  {
+   "id": "barricade-broken",
+   "file": "art/base/06-barricade-broken.png",
+   "group": "base builds",
+   "w_m": 2.6,
+   "fit": "w",
+   "anchor": "base",
+   "foot_m": [
+    2.6,
+    0.6
+   ],
+   "layer": "prop",
+   "variant_of": "barricade"
+  },
+  {
+   "id": "sandbag-wall",
+   "file": "art/base/07-wall-reinforced.png",
+   "group": "base builds",
+   "w_m": 2.6,
+   "fit": "w",
+   "anchor": "base",
+   "foot_m": [
+    2.6,
+    0.8
+   ],
+   "layer": "prop",
+   "status": "base proto (Barricade intact)"
+  },
+  {
+   "id": "spikes",
+   "file": "art/base/08-spikes-new.png",
+   "group": "base builds",
+   "w_m": 1.8,
+   "fit": "w",
+   "anchor": "center",
+   "foot_m": [
+    1.8,
+    1.2
+   ],
+   "layer": "ground",
+   "status": "base proto"
+  },
+  {
+   "id": "spikes-worn",
+   "file": "art/base/09-spikes-worn.png",
+   "group": "base builds",
+   "w_m": 1.8,
+   "fit": "w",
+   "anchor": "center",
+   "foot_m": [
+    1.8,
+    1.2
+   ],
+   "layer": "ground",
+   "variant_of": "spikes"
+  },
+  {
+   "id": "spike-strip",
+   "file": "art/base/x-spike-strip.png",
+   "group": "base builds",
+   "w_m": 2.2,
+   "fit": "w",
+   "anchor": "center",
+   "foot_m": [
+    2.2,
+    0.6
+   ],
+   "layer": "ground",
+   "status": "unused"
+  },
+  {
+   "id": "arc-pylon",
+   "file": "art/base/11-pylon-tesla.png",
+   "group": "base builds",
+   "h_m": 3.0,
+   "fit": "h",
+   "anchor": "base",
+   "foot_m": [
+    1.0,
+    1.0
+   ],
+   "layer": "tall",
+   "status": "base proto (idle)"
+  },
+  {
+   "id": "arc-pylon-firing",
+   "file": "art/base/11-pylon-firing.png",
+   "group": "base builds",
+   "h_m": 3.0,
+   "fit": "h",
+   "anchor": "base",
+   "foot_m": [
+    1.0,
+    1.0
+   ],
+   "layer": "tall",
+   "variant_of": "arc-pylon",
+   "note": "the bolt makes the image wider; fit by height so the tower matches"
+  },
+  {
+   "id": "pylon-old",
+   "file": "art/base/10-pylon-idle.png",
+   "group": "base builds",
+   "h_m": 3.0,
+   "fit": "h",
+   "anchor": "base",
+   "foot_m": [
+    1.0,
+    1.0
+   ],
+   "layer": "tall",
+   "status": "unused"
+  },
+  {
+   "id": "floodlight",
+   "file": "art/base/12-floodlight.png",
+   "group": "base builds",
+   "h_m": 3.2,
+   "fit": "h",
+   "anchor": "base",
+   "foot_m": [
+    0.6,
+    0.6
+   ],
+   "layer": "tall",
+   "status": "base proto"
+  },
+  {
+   "id": "steel-gate",
+   "file": "art/base/13-gate.png",
+   "group": "base builds",
+   "w_m": 3.0,
+   "fit": "w",
+   "anchor": "base",
+   "foot_m": [
+    3.0,
+    0.8
+   ],
+   "layer": "prop",
+   "status": "base proto"
+  },
+  {
+   "id": "steel-gate-open",
+   "file": "art/base/14-gate-open.png",
+   "group": "base builds",
+   "w_m": 3.0,
+   "fit": "w",
+   "anchor": "base",
+   "foot_m": [
+    3.0,
+    0.8
+   ],
+   "layer": "prop",
+   "variant_of": "steel-gate"
+  },
+  {
+   "id": "plank-gate-marker",
+   "file": "art/base/x-gate-wood-marker.png",
+   "group": "base builds",
+   "w_m": 3.0,
+   "fit": "w",
+   "anchor": "base",
+   "foot_m": [
+    3.0,
+    0.8
+   ],
+   "layer": "prop",
+   "status": "unused"
+  },
+  {
+   "id": "workbench",
+   "file": "art/base/15-workbench.png",
+   "group": "base builds",
+   "w_m": 2.4,
+   "fit": "w",
+   "anchor": "base",
+   "foot_m": [
+    2.4,
+    1.2
+   ],
+   "layer": "prop",
+   "status": "base proto"
+  },
+  {
+   "id": "infirmary",
+   "file": "art/base/16-infirmary.png",
+   "group": "base builds",
+   "w_m": 3.6,
+   "fit": "w",
+   "anchor": "base",
+   "foot_m": [
+    3.6,
+    3.0
+   ],
+   "layer": "tall",
+   "status": "base proto",
+   "note": "tent"
+  },
+  {
+   "id": "stockpile",
+   "file": "art/base/18-stockpile.png",
+   "group": "base builds",
+   "w_m": 3.0,
+   "fit": "w",
+   "anchor": "base",
+   "foot_m": [
+    3.0,
+    2.0
+   ],
+   "layer": "prop",
+   "status": "base proto (camp)"
+  },
+  {
+   "id": "radio-mast",
+   "file": "art/base/17-radio-mast.png",
+   "group": "base builds",
+   "h_m": 5.0,
+   "fit": "h",
+   "anchor": "base",
+   "foot_m": [
+    2.0,
+    2.0
+   ],
+   "layer": "tall",
+   "status": "base proto (camp)"
+  },
+  {
+   "id": "roof-vent",
+   "file": "props/vent.png",
+   "group": "rooftop props",
+   "h_m": 1.0,
+   "fit": "h",
+   "anchor": "base",
+   "foot_m": [
+    1.4,
+    0.8
+   ],
+   "layer": "prop",
+   "src": "web game PH: 22 px",
+   "status": "in game"
+  },
+  {
+   "id": "roof-crates",
+   "file": "props/crates.png",
+   "group": "rooftop props",
+   "h_m": 1.25,
+   "fit": "h",
+   "anchor": "base",
+   "foot_m": [
+    1.4,
+    1.0
+   ],
+   "layer": "prop",
+   "src": "web game PH: 28 px",
+   "status": "in game"
+  },
+  {
+   "id": "roof-planter",
+   "file": "props/planter.png",
+   "group": "rooftop props",
+   "h_m": 1.25,
+   "fit": "h",
+   "anchor": "base",
+   "foot_m": [
+    1.2,
+    0.8
+   ],
+   "layer": "prop",
+   "src": "web game PH: 28 px",
+   "status": "in game"
+  },
+  {
+   "id": "roof-pylon_c",
+   "file": "props/pylon_c.png",
+   "group": "rooftop props",
+   "h_m": 1.35,
+   "fit": "h",
+   "anchor": "base",
+   "foot_m": [
+    0.6,
+    0.6
+   ],
+   "layer": "prop",
+   "src": "web game PH: 30 px",
+   "status": "in game"
+  },
+  {
+   "id": "roof-pylon_p",
+   "file": "props/pylon_p.png",
+   "group": "rooftop props",
+   "h_m": 1.35,
+   "fit": "h",
+   "anchor": "base",
+   "foot_m": [
+    0.6,
+    0.6
+   ],
+   "layer": "prop",
+   "src": "web game PH: 30 px",
+   "status": "in game"
+  },
+  {
+   "id": "roof-gargoyle",
+   "file": "props/gargoyle.png",
+   "group": "rooftop props",
+   "h_m": 1.35,
+   "fit": "h",
+   "anchor": "base",
+   "foot_m": [
+    0.8,
+    0.8
+   ],
+   "layer": "prop",
+   "src": "web game PH: 30 px",
+   "status": "in game"
+  },
+  {
+   "id": "roof-antenna",
+   "file": "props/antenna.png",
+   "group": "rooftop props",
+   "h_m": 1.55,
+   "fit": "h",
+   "anchor": "base",
+   "foot_m": [
+    0.8,
+    0.8
+   ],
+   "layer": "prop",
+   "src": "web game PH: 34 px",
+   "status": "in game"
+  },
+  {
+   "id": "roof-sign",
+   "file": "props/sign.png",
+   "group": "rooftop props",
+   "h_m": 1.65,
+   "fit": "h",
+   "anchor": "base",
+   "foot_m": [
+    1.8,
+    0.4
+   ],
+   "layer": "prop",
+   "src": "web game PH: 36 px",
+   "status": "in game"
+  },
+  {
+   "id": "roof-chimney",
+   "file": "props/chimney.png",
+   "group": "rooftop props",
+   "h_m": 1.8,
+   "fit": "h",
+   "anchor": "base",
+   "foot_m": [
+    1.0,
+    1.0
+   ],
+   "layer": "tall",
+   "src": "web game PH: 40 px",
+   "status": "in game"
+  },
+  {
+   "id": "roof-spire",
+   "file": "props/spire.png",
+   "group": "rooftop props",
+   "h_m": 1.8,
+   "fit": "h",
+   "anchor": "base",
+   "foot_m": [
+    1.0,
+    1.0
+   ],
+   "layer": "tall",
+   "src": "web game PH: 40 px",
+   "status": "in game"
+  },
+  {
+   "id": "roof-hut",
+   "file": "props/hut.png",
+   "group": "rooftop props",
+   "h_m": 2.0,
+   "fit": "h",
+   "anchor": "base",
+   "foot_m": [
+    2.4,
+    2.0
+   ],
+   "layer": "tall",
+   "src": "web game PH: 44 px",
+   "status": "in game"
+  },
+  {
+   "id": "roof-tower",
+   "file": "props/tower.png",
+   "group": "rooftop props",
+   "h_m": 2.65,
+   "fit": "h",
+   "anchor": "base",
+   "foot_m": [
+    1.6,
+    1.6
+   ],
+   "layer": "tall",
+   "src": "web game PH: 58 px",
+   "status": "in game"
+  },
+  {
+   "id": "rubble",
+   "file": "art/base/33-rubble.png",
+   "group": "ruins and landmarks",
+   "w_m": 3.0,
+   "fit": "w",
+   "anchor": "base",
+   "foot_m": [
+    3.0,
+    1.4
+   ],
+   "layer": "prop",
+   "status": "base proto"
+  },
+  {
+   "id": "rubble-heap2",
+   "file": "art/base/x-rubble-heap2.png",
+   "group": "ruins and landmarks",
+   "w_m": 3.5,
+   "fit": "w",
+   "anchor": "base",
+   "foot_m": [
+    3.5,
+    1.6
+   ],
+   "layer": "prop",
+   "status": "landmark"
+  },
+  {
+   "id": "rubble-heap3",
+   "file": "art/base/x-rubble-heap3.png",
+   "group": "ruins and landmarks",
+   "w_m": 3.5,
+   "fit": "w",
+   "anchor": "base",
+   "foot_m": [
+    3.5,
+    1.6
+   ],
+   "layer": "prop",
+   "status": "landmark"
+  },
+  {
+   "id": "junk",
+   "file": "art/base/41-junk.png",
+   "group": "ruins and landmarks",
+   "w_m": 3.0,
+   "fit": "w",
+   "anchor": "base",
+   "foot_m": [
+    3.0,
+    1.6
+   ],
+   "layer": "prop",
+   "status": "base proto"
+  },
+  {
+   "id": "junk2",
+   "file": "art/base/x-junk2.png",
+   "group": "ruins and landmarks",
+   "w_m": 3.0,
+   "fit": "w",
+   "anchor": "base",
+   "foot_m": [
+    3.0,
+    1.6
+   ],
+   "layer": "prop",
+   "status": "landmark"
+  },
+  {
+   "id": "junk3",
+   "file": "art/base/x-junk3.png",
+   "group": "ruins and landmarks",
+   "w_m": 3.0,
+   "fit": "w",
+   "anchor": "base",
+   "foot_m": [
+    3.0,
+    1.6
+   ],
+   "layer": "prop",
+   "status": "landmark"
+  },
+  {
+   "id": "neon-sign-fallen",
+   "file": "art/base/35-neon-sign-fallen.png",
+   "group": "ruins and landmarks",
+   "w_m": 3.2,
+   "fit": "w",
+   "anchor": "base",
+   "foot_m": [
+    3.2,
+    1.0
+   ],
+   "layer": "prop",
+   "status": "base proto"
+  },
+  {
+   "id": "car",
+   "file": "art/base/39-car.png",
+   "group": "ruins and landmarks",
+   "w_m": 4.6,
+   "fit": "w",
+   "anchor": "base",
+   "foot_m": [
+    4.6,
+    1.8
+   ],
+   "layer": "prop",
+   "status": "base proto"
+  },
+  {
+   "id": "skylight-tree",
+   "file": "art/base/38-skylight-tree.png",
+   "group": "ruins and landmarks",
+   "w_m": 4.0,
+   "fit": "w",
+   "anchor": "base",
+   "foot_m": [
+    4.0,
+    3.0
+   ],
+   "layer": "tall",
+   "status": "base proto"
+  },
+  {
+   "id": "street-clock",
+   "file": "art/base/42-street-clock.png",
+   "group": "ruins and landmarks",
+   "h_m": 4.2,
+   "fit": "h",
+   "anchor": "base",
+   "foot_m": [
+    0.8,
+    0.8
+   ],
+   "layer": "tall",
+   "status": "landmark"
+  },
+  {
+   "id": "power-pylon",
+   "file": "art/base/x-power-pylon.png",
+   "group": "ruins and landmarks",
+   "h_m": 5.5,
+   "fit": "h",
+   "anchor": "base",
+   "foot_m": [
+    1.6,
+    1.6
+   ],
+   "layer": "tall",
+   "status": "landmark"
+  },
+  {
+   "id": "scrap",
+   "file": "art/base/25-pickup-scrap.png",
+   "group": "pickups and fx",
+   "w_m": 0.5,
+   "fit": "w",
+   "anchor": "center",
+   "foot_m": [
+    0.5,
+    0.5
+   ],
+   "layer": "ground",
+   "min_px": 12,
+   "status": "in game (web: 8 or 12 px wide)",
+   "note": "real size 11 px; held at 12 to stay readable"
+  },
+  {
+   "id": "parts",
+   "file": "art/base/26-pickup-parts.png",
+   "group": "pickups and fx",
+   "w_m": 0.4,
+   "fit": "w",
+   "anchor": "center",
+   "foot_m": [
+    0.4,
+    0.4
+   ],
+   "layer": "ground",
+   "min_px": 12,
+   "status": "base proto"
+  },
+  {
+   "id": "fx-zombie-burst",
+   "file": "art/base/45-fx-zombie-burst.png",
+   "group": "pickups and fx",
+   "w_m": 2.4,
+   "fit": "w",
+   "anchor": "center",
+   "foot_m": null,
+   "layer": "fx",
+   "frame": 128,
+   "show_frame": 3,
+   "status": "in game"
+  },
+  {
+   "id": "fx-build-dust",
+   "file": "art/base/46-fx-build-dust.png",
+   "group": "pickups and fx",
+   "w_m": 3.0,
+   "fit": "w",
+   "anchor": "center",
+   "foot_m": null,
+   "layer": "fx",
+   "frame": 128,
+   "show_frame": 3,
+   "status": "base proto"
+  }
+ ],
+ "kits": [
+  {
+   "id": "rubble-kit",
+   "dir": "art/base/x-rubble-kit",
+   "group": "kits",
+   "src_px_per_m": 80,
+   "anchor": "base",
+   "layer": "prop",
+   "note": "52 pieces cut at one scale: 128 source px = 1.6 m; scale each piece by px_per_m / 80"
+  },
+  {
+   "id": "decals-overgrowth",
+   "dir": "art/base/31-decals-overgrowth",
+   "group": "kits",
+   "src_px_per_m": 64,
+   "anchor": "center",
+   "layer": "ground",
+   "note": "flat floor decals: 96 source px = 1.5 m"
+  },
+  {
+   "id": "decals-damage",
+   "dir": "art/base/32-decals-damage",
+   "group": "kits",
+   "src_px_per_m": 64,
+   "anchor": "center",
+   "layer": "ground",
+   "note": "flat floor decals: 96 source px = 1.5 m"
+  }
+ ],
+ "not_world_scaled": [
+  {
+   "id": "ground-concrete",
+   "file": "art/base/30-ground-concrete.png",
+   "kind": "tiling texture",
+   "tile_m": 4,
+   "note": "one 256 px tile covers 4 x 4 m (88 game px)"
+  },
+  {
+   "id": "roof-slab",
+   "file": "art/base/29-roof-slab.png",
+   "kind": "unused",
+   "note": "isometric; waiting for a flat top-down version"
+  },
+  {
+   "id": "sky-night",
+   "file": "art/base/43-sky-night.jpg",
+   "kind": "background",
+   "note": "not world-scaled"
+  },
+  {
+   "id": "sky-dusk",
+   "file": "art/base/44-sky-dusk.jpg",
+   "kind": "background",
+   "note": "not world-scaled"
+  },
+  {
+   "id": "build-icons",
+   "file": "art/base/27-build-icons/*, 27-build-icons-b/*",
+   "kind": "UI",
+   "note": "sized in screen points by the UI, not by this table"
+  },
+  {
+   "id": "gate-badge",
+   "file": "art/base/x-gate-badge.png",
+   "kind": "UI",
+   "note": "unused badge"
+  }
+ ]
+}

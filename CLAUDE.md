@@ -12,6 +12,7 @@ Full documentation (gameplay, every system, ability catalog, pipelines, decision
 - Standing rule: whenever new abilities are added, give image-generation prompts for every graphic they need (icons, effects).
 - Art comes from PixelLab (he generates; uploads are capped at 256x256) and from the PixelFX library (see below).
   Hand-drawn canvas art for big things (weapons, characters) has looked bad; ask him for sprites instead.
+- **Asset sizes: `data/asset_sizes.json`** (22 game px per metre, Warden 1.85 m = 41 px; rules in `docs/art/SIZES.md`, everything at true scale in `docs/art/size_lineup.png`, regenerate with `python3 tools/art/lineup.py`). Every file arrives at ~256 px, so never size art from the file: no world asset goes in without a row in the table, add the row when art arrives, and ask Hamza (with the lineup and your guess) when a size isn't clear.
 
 ## Files
 - `index.html`: all CSS, HUD/menu markup, the in-game guide ("Gazette"). Loads `game.js?v=<n>`.
