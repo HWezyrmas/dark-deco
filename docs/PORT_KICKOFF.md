@@ -87,6 +87,13 @@ Session 1, setup (no gameplay yet):
 
 Sessions 2+, vertical slice: one rooftop, Warden Executioner + Lamplighter Healer (bot partner), Shadows and Gunmen, basic attack cycles on the beat, Verdict, Headsman's Throw with lava, level-up with paths, 3 minutes of spawns. Compare side by side with the web build at the same moments.
 
+### Optional: pieces from Claude Code Game Studios (13 Dec 2026)
+Hamza asked about https://github.com/Donchitos/Claude-Code-Game-Studios (MIT, a studio template of agents, skills and hooks). **Do not install the whole template** into `dark-deco-godot`: its `CLAUDE.md`, `project.yaml`, settings and hooks would replace this project's own instructions, its agents stop to ask for approval before writing (Hamza is usually away from his computer, so that stalls work), and its studio-mode paperwork is the opposite of "parity before improvement". Copy only these, keeping the MIT notice:
+- `docs/engine-reference/godot/` (into `docs/engine-reference/godot/`): notes on what changed in Godot 4.4-4.7 after most models' training data. Check them before using a Godot API you are not sure of. Its networking notes cover ENet only; our cross-play plan uses WebRTC, so follow `GODOT_PORT_PLAN.md` there.
+- `.claude/scripts/godot-parse-check.gd`: loads each script the way the game does (autoloads registered), which catches errors `--check-only` misses. Add it to the headless check in step 5.
+- Optionally the `godot-shader-specialist` and `godot-gdscript-specialist` agents as reviewers, with their "ask before writing" protocol removed.
+Tell Hamza in one line what you copied.
+
 ## 5. Hamza: before session 1 (copyable steps)
 
 1. Install Godot on the Mac (one of):
